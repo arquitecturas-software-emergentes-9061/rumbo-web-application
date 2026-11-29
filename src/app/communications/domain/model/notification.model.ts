@@ -1,0 +1,48 @@
+/** Notificación de la cuenta tal como la entrega la API, con los textos ya redactados. */
+export interface Notification {
+  id: string;
+  type: string;
+  channel: string;
+  priority: string;
+  siteId: string | null;
+  title: string;
+  message: string;
+  detail: string | null;
+  read: boolean;
+  readAt: string | null;
+  createdAt: string;
+}
+
+/** Página del centro. `unread` cuenta todas las no leídas de la cuenta, sin importar el filtro. */
+export interface NotificationPage {
+  items: Notification[];
+  page: number;
+  size: number;
+  total: number;
+  unread: number;
+}
+
+/** Consulta del centro; `page` empieza en cero, como en la API. */
+export interface NotificationQuery { unreadOnly: boolean; page: number }
+
+export const PAGE_SIZE = 20;
+
+const TYPE_LABELS = new Map([
+  ['WELCOME', 'Cuenta'],
+  ['ACCOUNT_LOCKED', 'Seguridad'],
+  ['PASSWORD_CHANGED', 'Seguridad'],
+  ['SUBSCRIPTION_ACTIVATED', 'Suscripción'],
+  ['INCIDENT_REPORTED', 'Incidencia'],
+  ['MAP_PUBLISHED', 'Mapas']
+]);
+
+/** Un tipo que la web aún no conoce se muestra con una etiqueta genérica. */
+export const typeLabel = (type: string): string => TYPE_LABELS.get(type) ?? 'Aviso';
+
+/** Índice de la última página con datos. */
+export const lastPage = (total: number, size: number): number =>
+  total > 0 && size > 0 ? Math.ceil(total / size) - 1 : 0;
+
+/** Convierte la página visible en la URL (desde 1) en el índice de la API; un valor inválido es la primera. */
+export const parsePage = (value: string | null): number =>
+  value !== null && /^[1-9]\d{0,5}$/.test(value) ? Number(value) - 1 : 0;

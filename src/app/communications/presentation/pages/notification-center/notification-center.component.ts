@@ -1,0 +1,136 @@
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Observable, Subject, catchError, map, of, switchMap } from 'rxjs';
+import { AdminShellComponent } from '../../../../shared/presentation/admin-shell/admin-shell.component';
+import { NOTIFICATIONS_PORT } from '../../../application/communications.ports';
+import {
+  Notification, NotificationPage, NotificationQuery, lastPage, parsePage, typeLabel
+} from '../../../domain/model/notification.model';
+
+type Result<T> = { value: T } | { error: HttpErrorResponse };
+
+/** Centro de notificaciones (US-33). El filtro, la página y la selección viven en la URL. */
+@Component({
+  selector: 'app-notification-center',
+  imports: [AdminShellComponent, DatePipe, RouterLink],
+  templateUrl: './notification-center.component.html',
+  styleUrl: './notification-center.component.css'
+})
+export class NotificationCenterComponent implements OnInit {
+  private readonly notifications = inject(NOTIFICATIONS_PORT);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  // switchMap descarta la respuesta de una consulta anterior si llega tarde.
+  private readonly listRequests = new Subject<NotificationQuery>();
+  private readonly detailRequests = new Subject<string | null>();
+
+  readonly typeLabel = typeLabel;
+  readonly query = signal<NotificationQuery | null>(null);
+  readonly selectedId = signal<string | null>(null);
+  readonly page = signal<NotificationPage | null>(null);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly detail = signal<Notification | null>(null);
+  readonly detailLoading = signal(false);
+  readonly detailError = signal<string | null>(null);
+  readonly unreadOnly = computed(() => this.query()?.unreadOnly ?? false);
+  readonly pageCount = computed(() => {
+    const page = this.page();
+    return page ? lastPage(page.total, page.size) + 1 : 1;
+  });
+
+  ngOnInit(): void {
+    this.listRequests.pipe(
+      switchMap(query => this.settle(this.notifications.list(query))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(result => this.showList(result));
+
+    this.detailRequests.pipe(
+      switchMap(id => id === null ? of(null) : this.settle(this.notifications.get(id))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(result => { if (result) this.showDetail(result); });
+
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const next = { unreadOnly: params.get('estado') === 'no-leidas', page: parsePage(params.get('pagina')) };
+      const current = this.query();
+      this.select(params.get('id') || null);
+      if (current?.unreadOnly !== next.unreadOnly || current.page !== next.page) {
+        this.query.set(next);
+        this.page.set(null);
+        this.loadList();
+      }
+    });
+  }
+
+  loadList(): void {
+    const query = this.query();
+    if (!query) return;
+    this.loading.set(true);
+    this.error.set(null);
+    this.listRequests.next(query);
+  }
+
+  loadDetail(): void {
+    this.detailLoading.set(this.selectedId() !== null);
+    this.detailError.set(null);
+    this.detailRequests.next(this.selectedId());
+  }
+
+  private select(id: string | null): void {
+    if (id === this.selectedId()) return;
+    this.selectedId.set(id);
+    // Lo que ya está en la lista se muestra de inmediato mientras llega el detalle.
+    this.detail.set(this.page()?.items.find(item => item.id === id) ?? null);
+    this.loadDetail();
+  }
+
+  private showList(result: Result<NotificationPage>): void {
+    this.loading.set(false);
+    if ('error' in result) {
+      this.error.set(this.message(result.error, 'No se pudieron cargar las notificaciones.'));
+      return;
+    }
+    const { value } = result;
+    const last = lastPage(value.total, value.size);
+    if (value.page > last) {
+      // La página quedó vacía: se retrocede a la última que tiene datos.
+      this.loading.set(true);
+      void this.router.navigate([], {
+        relativeTo: this.route, queryParams: { pagina: last > 0 ? last + 1 : null },
+        queryParamsHandling: 'merge', replaceUrl: true
+      });
+      return;
+    }
+    this.page.set(value);
+  }
+
+  private showDetail(result: Result<Notification>): void {
+    this.detailLoading.set(false);
+    if ('value' in result) { this.detail.set(result.value); return; }
+    const { status } = result.error;
+    // Un id ajeno responde 404 y uno mal formado 400: en ambos casos no hay nada que mostrar.
+    if (status === 404 || status === 400) {
+      this.detail.set(null);
+      this.detailError.set('Esta notificación no existe o no pertenece a tu cuenta.');
+    } else {
+      this.detailError.set(this.message(result.error, 'No se pudo cargar el detalle.'));
+    }
+  }
+
+  private settle<T>(request: Observable<T>): Observable<Result<T>> {
+    return request.pipe(
+      map((value): Result<T> => ({ value })),
+      catchError((error: HttpErrorResponse) => of<Result<T>>({ error }))
+    );
+  }
+
+  private message(error: HttpErrorResponse, fallback: string): string {
+    if (error.status === 0) return 'No hay conexión con la API. Intenta de nuevo.';
+    if (error.status === 403) return 'Tu cuenta no tiene permiso para esta operación.';
+    return fallback;
+  }
+}

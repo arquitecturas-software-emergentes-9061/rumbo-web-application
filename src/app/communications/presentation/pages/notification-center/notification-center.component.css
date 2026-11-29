@@ -1,0 +1,29 @@
+.breadcrumb { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; font-size: .8rem; color: var(--muted); }
+.breadcrumb a { color: var(--primary-hover); text-underline-offset: 3px; }
+.toolbar, .filters, .pager, .actions, .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.toolbar { margin-bottom: 16px; }
+.counter { margin: 0 auto 0 0; color: var(--muted); font-size: .875rem; }
+.center-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.card { min-width: 0; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--panel-radius); overflow-wrap: anywhere; }
+h2 { margin: 0 0 16px; font-size: 1.06rem; }
+h3 { margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.items { margin: 0; padding: 0; list-style: none; }
+.item { display: grid; gap: 6px; padding: 12px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); border-inline-start: 3px solid transparent; }
+.item:hover, .item[aria-current] { background: var(--primary-soft); }
+.item--unread { border-inline-start-color: var(--primary); }
+.item--unread .item-title { font-weight: 700; }
+.meta { color: var(--muted); font-size: .8rem; }
+.badge { padding: 2px 8px; border-radius: var(--control-radius); border: 1px solid var(--line); }
+.badge--unread { color: var(--primary-hover); background: var(--primary-soft); font-weight: 600; }
+.badge--warning { color: var(--warning); background: var(--warning-bg); }
+.pager { justify-content: space-between; margin-top: 16px; font-size: .875rem; }
+.message { line-height: 1.5; }
+dl div { display: flex; gap: 8px; margin: 6px 0; font-size: .875rem; }
+dt { min-width: 80px; color: var(--muted); }
+dd { margin: 0; }
+.alert { padding: 10px 12px; color: var(--warning); background: var(--warning-bg); border: 1px solid var(--line); border-radius: var(--control-radius); font-size: .875rem; }
+.outline { display: inline-block; min-height: 40px; padding: 8px 10px; font: inherit; font-size: .875rem; color: inherit; background: transparent; border: 1px solid var(--control-line); border-radius: var(--control-radius); cursor: pointer; text-decoration: none; }
+.outline:hover:not(:disabled), .outline[aria-current] { background: var(--primary-soft); }
+.outline:disabled { opacity: .7; cursor: wait; }
+@media (max-width: 900px) { .center-grid { grid-template-columns: minmax(0, 1fr); } .detail { order: -1; } }
