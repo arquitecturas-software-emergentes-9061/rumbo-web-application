@@ -18,8 +18,27 @@
     </nav>
     @if (page(); as current) {
       <p class="counter">{{ current.unread }} sin leer</p>
+      @if (current.unread > 0 && !confirmingAll()) {
+        <button class="outline" type="button" [disabled]="busy()" (click)="confirmingAll.set(true)">Marcar todas como leídas</button>
+      }
     }
+    <button class="outline" type="button" [disabled]="loading() || busy()" (click)="refresh()">Actualizar</button>
   </div>
+
+  @if (confirmingAll()) {
+    <div class="card confirm" role="group" aria-labelledby="confirm-text">
+      <p id="confirm-text">
+        Se marcarán como leídas todas las notificaciones de tu cuenta@if (page(); as current) { ({{ current.unread }} sin leer)},
+        incluidas las de otras páginas y filtros.
+      </p>
+      <div class="actions">
+        <button class="outline" type="button" [disabled]="busy()" (click)="markAllRead()">{{ busy() ? 'Marcando…' : 'Confirmar' }}</button>
+        <button class="outline" type="button" [disabled]="busy()" (click)="confirmingAll.set(false)">Cancelar</button>
+      </div>
+    </div>
+  }
+  @if (notice(); as text) { <p class="notice" role="status">{{ text }}</p> }
+  @if (actionError(); as text) { <p class="alert" role="alert">{{ text }}</p> }
 
   <div class="center-grid">
     <section class="card" aria-labelledby="list-title" [attr.aria-busy]="loading()">
@@ -92,9 +111,16 @@
           <div><dt>Estado</dt><dd>{{ item.read ? 'Leída' : 'No leída' }}{{ item.readAt ? ' el ' + (item.readAt | date:'dd/MM/yyyy HH:mm') : '' }}</dd></div>
         </dl>
       }
+      <div class="actions">
+      @if (detail(); as item) {
+        @if (!item.read) {
+          <button class="outline" type="button" [disabled]="busy()" (click)="markRead(item.id)">Marcar como leída</button>
+        }
+      }
       @if (selectedId() !== null) {
         <a class="outline" [routerLink]="[]" [queryParams]="{ id: null }" queryParamsHandling="merge">Cerrar detalle</a>
       }
+      </div>
     </section>
   </div>
 </app-admin-shell>

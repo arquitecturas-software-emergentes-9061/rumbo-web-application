@@ -1,5 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { NotificationsPort } from '../application/communications.ports';
 import { Notification, NotificationPage, NotificationQuery, PAGE_SIZE } from '../domain/model/notification.model';
@@ -18,6 +19,14 @@ export class NotificationsService implements NotificationsPort {
 
   get(id: string) {
     return this.http.get<Notification>(this.item(id), { headers: this.headers });
+  }
+
+  markRead(id: string) {
+    return this.http.post<Notification>(this.item(id) + '/read', null, { headers: this.headers });
+  }
+
+  markAllRead() {
+    return this.http.post<{ updated: number }>(this.url + '/read-all', null).pipe(map(result => result.updated));
   }
 
   private item(id: string): string { return `${this.url}/${encodeURIComponent(id)}`; }

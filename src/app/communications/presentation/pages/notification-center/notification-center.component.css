@@ -3,6 +3,9 @@
 .toolbar, .filters, .pager, .actions, .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .toolbar { margin-bottom: 16px; }
 .counter { margin: 0 auto 0 0; color: var(--muted); font-size: .875rem; }
+.confirm { margin-bottom: 16px; }
+.confirm p { margin: 0 0 12px; }
+.notice { color: var(--success); font-size: .875rem; }
 .center-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
 .card { min-width: 0; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--panel-radius); overflow-wrap: anywhere; }
 h2 { margin: 0 0 16px; font-size: 1.06rem; }

@@ -6,5 +6,8 @@ import { Notification, NotificationPage, NotificationQuery } from '../domain/mod
 export interface NotificationsPort {
   list(query: NotificationQuery): Observable<NotificationPage>;
   get(id: string): Observable<Notification>;
+  markRead(id: string): Observable<Notification>;
+  /** Marca todas las no leídas de la cuenta, sin importar el filtro, y devuelve cuántas cambiaron. */
+  markAllRead(): Observable<number>;
 }
 export const NOTIFICATIONS_PORT = new InjectionToken<NotificationsPort>('Notification center');

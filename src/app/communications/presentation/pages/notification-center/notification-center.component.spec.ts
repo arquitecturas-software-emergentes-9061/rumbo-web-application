@@ -21,18 +21,24 @@ describe('NotificationCenterComponent', () => {
   let harness: RouterTestingHarness;
   let element: HTMLElement;
   let lists: { query: NotificationQuery; reply: Subject<NotificationPage> }[];
+  let marks: { id: string; reply: Subject<Notification> }[];
+  let allMarks: Subject<number>[];
   let details: { id: string; reply: Subject<Notification> }[];
 
   beforeEach(() => {
     lists = [];
     details = [];
+    marks = [];
+    allMarks = [];
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: 'notifications', component: NotificationCenterComponent }]),
         { provide: AUTH_PORT, useValue: {} },
         { provide: NOTIFICATIONS_PORT, useValue: {
           list: (query: NotificationQuery) => { const reply = new Subject<NotificationPage>(); lists.push({ query, reply }); return reply; },
-          get: (id: string) => { const reply = new Subject<Notification>(); details.push({ id, reply }); return reply; }
+          get: (id: string) => { const reply = new Subject<Notification>(); details.push({ id, reply }); return reply; },
+          markRead: (id: string) => { const reply = new Subject<Notification>(); marks.push({ id, reply }); return reply; },
+          markAllRead: () => { const reply = new Subject<number>(); allMarks.push(reply); return reply; }
         } }
       ]
     });
@@ -154,5 +160,126 @@ describe('NotificationCenterComponent', () => {
     await answerDetail(notification('a'), 0);
     expect(detail()).toContain('Mensaje b');
     expect(detail()).not.toContain('Mensaje a');
+  });
+
+  const read = (id: string) => notification(id, { read: true, readAt: '2026-11-21T15:00:00Z' });
+  const press = async (text: string) => { button(text)!.click(); await settle(); };
+  const openWithDetail = async () => {
+    await open('?estado=no-leidas&id=a');
+    await answer(pageOf([notification('a'), notification('b')], { unread: 5 }));
+    await answerDetail(notification('a'));
+  };
+
+  it('does not mark as read by opening the detail', async () => {
+    await openWithDetail();
+    expect(marks.length).toBe(0);
+    expect(button('Marcar como leída')).toBeTruthy();
+  });
+
+  it('marks one as read once, updates the counter and keeps filter and selection', async () => {
+    await openWithDetail();
+    const mark = button('Marcar como leída')!;
+    mark.click();
+    mark.click();
+    expect(marks.map(item => item.id)).toEqual(['a']);
+    await settle();
+    expect(button('Marcar como leída')!.disabled).toBe(true);
+    marks[0].reply.next(read('a'));
+    await settle();
+    expect(element.textContent).toContain('4 sin leer');
+    expect(detail()).toContain('Leída el 21/11/2026');
+    expect(button('Marcar como leída')).toBeUndefined();
+    expect(lists[1].query).toEqual({ unreadOnly: true, page: 0 });
+    await answer(pageOf([notification('b')], { unread: 4 }));
+    expect(element.querySelectorAll('.item').length).toBe(1);
+    expect(detail()).toContain('Mensaje a');
+    expect(TestBed.inject(Router).url).toBe('/notifications?estado=no-leidas&id=a');
+  });
+
+  it('does not replace the open detail when marking finishes after changing the selection', async () => {
+    await openWithDetail();
+    await press('Marcar como leída');
+    await go('/notifications?estado=no-leidas&id=b');
+    marks[0].reply.next(read('a'));
+    await settle();
+    expect(detail()).toContain('Mensaje b');
+    expect(detail()).toContain('No leída');
+  });
+
+  it('ignores a list requested before marking', async () => {
+    await openWithDetail();
+    await press('Marcar como leída');
+    (harness.routeDebugElement!.componentInstance as NotificationCenterComponent).loadList();
+    marks[0].reply.next(read('a'));
+    await settle();
+    await answer(pageOf([notification('a')], { unread: 5 }), 1);
+    expect(element.textContent).toContain('4 sin leer');
+  });
+
+  it.each([[0, 'No hay conexión'], [500, 'No se pudo marcar como leída'], [404, 'ya no está disponible']])(
+    'explains the error %s when marking and keeps it unread', async (status, text) => {
+      await openWithDetail();
+      await press('Marcar como leída');
+      marks[0].reply.error(failure(status));
+      await settle();
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain(text);
+      expect(element.textContent).toContain('5 sin leer');
+      expect(button('Marcar como leída')!.disabled).toBe(false);
+    });
+
+  it('asks for confirmation before marking the whole account', async () => {
+    await openWithDetail();
+    await press('Marcar todas como leídas');
+    expect(allMarks.length).toBe(0);
+    expect(element.querySelector('.confirm')?.textContent).toContain('(5 sin leer)');
+    expect(element.querySelector('.confirm')?.textContent).toContain('otras páginas y filtros');
+    await press('Cancelar');
+    expect(element.querySelector('.confirm')).toBeNull();
+    expect(allMarks.length).toBe(0);
+  });
+
+  it('marks all once and reports how many changed', async () => {
+    await openWithDetail();
+    await press('Marcar todas como leídas');
+    const confirm = button('Confirmar')!;
+    confirm.click();
+    confirm.click();
+    expect(allMarks.length).toBe(1);
+    allMarks[0].next(5);
+    await settle();
+    expect(element.textContent).toContain('Se marcaron 5 notificaciones como leídas.');
+    expect(element.querySelector('.confirm')).toBeNull();
+    await answer(pageOf([]));
+    await answerDetail(read('a'));
+    expect(element.textContent).toContain('No tienes notificaciones sin leer.');
+    expect(detail()).toContain('Leída el 21/11/2026');
+    expect(button('Marcar todas como leídas')).toBeUndefined();
+  });
+
+  it('keeps the confirmation open when marking all fails', async () => {
+    await openWithDetail();
+    await press('Marcar todas como leídas');
+    await press('Confirmar');
+    allMarks[0].error(failure(500));
+    await settle();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('No se pudieron marcar como leídas');
+    expect(button('Confirmar')!.disabled).toBe(false);
+  });
+
+  it('refreshes keeping filter, page, selection and the visible content', async () => {
+    const url = '/notifications?estado=no-leidas&pagina=2&id=a';
+    await open('?estado=no-leidas&pagina=2&id=a');
+    await answer(pageOf([notification('a')], { page: 1, total: 21 }));
+    await answerDetail(notification('a'));
+    await press('Actualizar');
+    expect(lists[1].query).toEqual({ unreadOnly: true, page: 1 });
+    expect(details[1].id).toBe('a');
+    expect(element.querySelectorAll('.item').length).toBe(1);
+    expect(detail()).toContain('Mensaje a');
+    lists[1].reply.error(failure(0));
+    await settle();
+    expect(element.querySelectorAll('.item').length).toBe(1);
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('No hay conexión');
+    expect(TestBed.inject(Router).url).toBe(url);
   });
 });

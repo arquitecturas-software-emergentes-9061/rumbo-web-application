@@ -32,4 +32,18 @@ describe('Notifications HTTP contract', () => {
     expect(call.request.headers.get('Accept-Language')).toBe('es-PE');
     call.flush({});
   });
+
+  it('marks one as read', () => {
+    service.markRead('n1').subscribe();
+    const call = http.expectOne({ method: 'POST', url: base + '/n1/read' });
+    expect(call.request.headers.get('Accept-Language')).toBe('es-PE');
+    call.flush({});
+  });
+
+  it('marks all as read and reports how many changed', () => {
+    let updated = 0;
+    service.markAllRead().subscribe(value => updated = value);
+    http.expectOne({ method: 'POST', url: base + '/read-all' }).flush({ updated: 4 });
+    expect(updated).toBe(4);
+  });
 });

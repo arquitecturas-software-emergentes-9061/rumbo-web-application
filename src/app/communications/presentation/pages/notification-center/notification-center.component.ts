@@ -7,7 +7,7 @@ import { Observable, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { AdminShellComponent } from '../../../../shared/presentation/admin-shell/admin-shell.component';
 import { NOTIFICATIONS_PORT } from '../../../application/communications.ports';
 import {
-  Notification, NotificationPage, NotificationQuery, lastPage, parsePage, typeLabel
+  Notification, NotificationPage, NotificationQuery, keepRead, lastPage, markInPage, parsePage, typeLabel
 } from '../../../domain/model/notification.model';
 
 type Result<T> = { value: T } | { error: HttpErrorResponse };
@@ -37,6 +37,10 @@ export class NotificationCenterComponent implements OnInit {
   readonly detail = signal<Notification | null>(null);
   readonly detailLoading = signal(false);
   readonly detailError = signal<string | null>(null);
+  readonly busy = signal(false);
+  readonly confirmingAll = signal(false);
+  readonly notice = signal<string | null>(null);
+  readonly actionError = signal<string | null>(null);
   readonly unreadOnly = computed(() => this.query()?.unreadOnly ?? false);
   readonly pageCount = computed(() => {
     const page = this.page();
@@ -80,6 +84,55 @@ export class NotificationCenterComponent implements OnInit {
     this.detailRequests.next(this.selectedId());
   }
 
+  /** Actualiza el panel sin perder filtro, página ni selección; lo visible se mantiene mientras responde. */
+  refresh(): void {
+    this.loadList();
+    this.loadDetail();
+  }
+
+  markRead(id: string): void {
+    if (!this.startAction()) return;
+    this.settle(this.notifications.markRead(id)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
+      this.busy.set(false);
+      if ('error' in result) {
+        this.actionError.set(result.error.status === 404
+          ? 'Esta notificación ya no está disponible.'
+          : this.message(result.error, 'No se pudo marcar como leída. Intenta de nuevo.'));
+        if (result.error.status === 404) this.refresh();
+        return;
+      }
+      const { value } = result;
+      if (this.detail()?.id === value.id) this.detail.set(value);
+      this.page.update(page => page && markInPage(page, value));
+      this.notice.set('Notificación marcada como leída.');
+      this.loadList();
+    });
+  }
+
+  markAllRead(): void {
+    if (!this.startAction()) return;
+    this.settle(this.notifications.markAllRead()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(result => {
+      this.busy.set(false);
+      if ('error' in result) {
+        this.actionError.set(this.message(result.error, 'No se pudieron marcar como leídas. Intenta de nuevo.'));
+        return;
+      }
+      this.confirmingAll.set(false);
+      this.notice.set(result.value === 1
+        ? 'Se marcó 1 notificación como leída.' : `Se marcaron ${result.value} notificaciones como leídas.`);
+      this.refresh();
+    });
+  }
+
+  /** Un solo envío a la vez. */
+  private startAction(): boolean {
+    if (this.busy()) return false;
+    this.busy.set(true);
+    this.notice.set(null);
+    this.actionError.set(null);
+    return true;
+  }
+
   private select(id: string | null): void {
     if (id === this.selectedId()) return;
     this.selectedId.set(id);
@@ -110,7 +163,7 @@ export class NotificationCenterComponent implements OnInit {
 
   private showDetail(result: Result<Notification>): void {
     this.detailLoading.set(false);
-    if ('value' in result) { this.detail.set(result.value); return; }
+    if ('value' in result) { this.detail.set(keepRead(this.detail(), result.value)); return; }
     const { status } = result.error;
     // Un id ajeno responde 404 y uno mal formado 400: en ambos casos no hay nada que mostrar.
     if (status === 404 || status === 400) {

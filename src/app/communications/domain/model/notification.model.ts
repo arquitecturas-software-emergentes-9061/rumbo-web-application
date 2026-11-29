@@ -25,6 +25,20 @@ export interface NotificationPage {
 /** Consulta del centro; `page` empieza en cero, como en la API. */
 export interface NotificationQuery { unreadOnly: boolean; page: number }
 
+/** Una lectura no se deshace: una respuesta anterior a marcarla no puede devolverla a «No leída». */
+export const keepRead = (current: Notification | null, incoming: Notification): Notification =>
+  current?.id === incoming.id && current.read && !incoming.read
+    ? { ...incoming, read: true, readAt: current.readAt } : incoming;
+
+/** Aplica una lectura a la página visible mientras llega la lista actualizada. */
+export const markInPage = (page: NotificationPage, read: Notification): NotificationPage => {
+  const wasUnread = page.items.some(item => item.id === read.id && !item.read);
+  return {
+    ...page, items: page.items.map(item => item.id === read.id ? read : item),
+    unread: wasUnread ? Math.max(0, page.unread - 1) : page.unread
+  };
+};
+
 export const PAGE_SIZE = 20;
 
 const TYPE_LABELS = new Map([
