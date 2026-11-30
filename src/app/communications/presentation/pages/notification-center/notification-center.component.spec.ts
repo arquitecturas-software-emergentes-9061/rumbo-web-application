@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject } from 'rxjs';
 import { AUTH_PORT } from '../../../../iam/application/iam.ports';
 import { NOTIFICATIONS_PORT } from '../../../application/communications.ports';
+import { NotificationDelivery } from '../../../domain/model/notification-delivery.model';
 import { Notification, NotificationPage, NotificationQuery } from '../../../domain/model/notification.model';
 import { NotificationCenterComponent } from './notification-center.component';
 
@@ -24,10 +25,12 @@ describe('NotificationCenterComponent', () => {
   let marks: { id: string; reply: Subject<Notification> }[];
   let allMarks: Subject<number>[];
   let details: { id: string; reply: Subject<Notification> }[];
+  let deliveries: { id: string; reply: Subject<NotificationDelivery> }[];
 
   beforeEach(() => {
     lists = [];
     details = [];
+    deliveries = [];
     marks = [];
     allMarks = [];
     TestBed.configureTestingModule({
@@ -37,6 +40,7 @@ describe('NotificationCenterComponent', () => {
         { provide: NOTIFICATIONS_PORT, useValue: {
           list: (query: NotificationQuery) => { const reply = new Subject<NotificationPage>(); lists.push({ query, reply }); return reply; },
           get: (id: string) => { const reply = new Subject<Notification>(); details.push({ id, reply }); return reply; },
+          delivery: (id: string) => { const reply = new Subject<NotificationDelivery>(); deliveries.push({ id, reply }); return reply; },
           markRead: (id: string) => { const reply = new Subject<Notification>(); marks.push({ id, reply }); return reply; },
           markAllRead: () => { const reply = new Subject<number>(); allMarks.push(reply); return reply; }
         } }
@@ -286,5 +290,90 @@ describe('NotificationCenterComponent', () => {
     expect(element.querySelectorAll('.item').length).toBe(1);
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('No hay conexión');
     expect(TestBed.inject(Router).url).toBe(url);
+  });
+
+  const deliveryOf = (changes: Partial<NotificationDelivery> = {}): NotificationDelivery => ({
+    notificationId: 'a', channel: 'EMAIL', status: 'SENT', finalState: true, attempts: 1,
+    lastAttemptAt: '2026-11-22T15:00:00Z', nextAttemptAt: null, ...changes
+  });
+  const deliveryText = () => element.querySelector('.delivery')?.textContent ?? '';
+  const answerDelivery = async (value: NotificationDelivery, index = deliveries.length - 1) => {
+    deliveries[index].reply.next(value);
+    await settle();
+  };
+  const failDelivery = async (status: number) => {
+    deliveries[deliveries.length - 1].reply.error(failure(status));
+    await settle();
+  };
+
+  it.each<[Partial<NotificationDelivery>, string[], string[]]>([
+    [{}, ['Enviada', 'Correo electrónico', '22/11/2026'], ['Intentos', 'Próximo intento', 'No habrá más']],
+    [{ status: 'PENDING', finalState: false, attempts: 0, lastAttemptAt: null, nextAttemptAt: '2026-11-23T15:00:00Z' },
+      ['Pendiente de envío', 'Próximo intento', '23/11/2026'], ['Intentos', 'Último intento']],
+    [{ status: 'RETRY_PENDING', finalState: false, attempts: 2, nextAttemptAt: '2026-11-23T15:00:00Z' },
+      ['Pendiente de reintento', 'Intentos2', '22/11/2026', '23/11/2026'], ['No habrá más']],
+    [{ status: 'FAILED', attempts: 3 }, ['Fallida', 'Intentos3', '22/11/2026', 'No habrá más intentos.'], ['Próximo intento']],
+    [{ status: 'OTHER', channel: 'SMS', finalState: false, lastAttemptAt: null },
+      ['Estado no disponible', 'Otro canal'], ['Enviada', 'Fallida', 'Último intento', 'Próximo intento']]
+  ])('shows the delivery %o', async (changes, present, absent) => {
+    await openWithDetail();
+    expect(deliveryText()).toContain('Cargando estado de entrega…');
+    await answerDelivery(deliveryOf(changes));
+    present.forEach(text => expect(deliveryText()).toContain(text));
+    absent.forEach(text => expect(deliveryText()).not.toContain(text));
+    expect(deliveryText()).not.toContain('Cargando');
+  });
+
+  it.each([[0, 'No hay conexión'], [403, 'no tiene permiso'], [404, 'no está disponible'], [400, 'no está disponible'],
+    [500, 'No se pudo cargar el estado de entrega']])(
+    'explains the delivery error %s, keeps the detail and retries only the delivery', async (status, text) => {
+      await openWithDetail();
+      await failDelivery(status);
+      expect(deliveryText()).toContain(text);
+      expect(detail()).toContain('Mensaje a');
+      await press('Reintentar entrega');
+      expect(deliveries.map(item => item.id)).toEqual(['a', 'a']);
+      expect(details.length).toBe(1);
+      await answerDelivery(deliveryOf());
+      expect(element.querySelector('.delivery [role="alert"]')).toBeNull();
+      expect(deliveryText()).toContain('Enviada');
+    });
+
+  it('never shows the delivery of another selection', async () => {
+    await openWithDetail();
+    await answerDelivery(deliveryOf({ status: 'FAILED' }));
+    await go('/notifications?estado=no-leidas&id=b');
+    expect(deliveryText()).not.toContain('Fallida');
+    await go('/notifications?estado=no-leidas&id=a');
+    await answerDelivery(deliveryOf({ status: 'FAILED' }), 1);
+    expect(deliveryText()).not.toContain('Fallida');
+    await answerDelivery(deliveryOf(), 2);
+    expect(deliveryText()).toContain('Enviada');
+  });
+
+  it('drops the pending delivery when closing the detail', async () => {
+    await openWithDetail();
+    link('Cerrar detalle')!.click();
+    await settle();
+    await answerDelivery(deliveryOf());
+    expect(element.querySelector('.delivery')).toBeNull();
+    expect((harness.routeDebugElement!.componentInstance as NotificationCenterComponent).delivery()).toBeNull();
+    expect(deliveries.length).toBe(1);
+  });
+
+  it('does not ask for any delivery without a selection', async () => {
+    await open();
+    await answer(pageOf([notification('a')]));
+    expect(deliveries.length).toBe(0);
+  });
+
+  it('reloads the delivery when refreshing and keeps it visible meanwhile', async () => {
+    await openWithDetail();
+    await answerDelivery(deliveryOf({ status: 'RETRY_PENDING', finalState: false }));
+    await press('Actualizar');
+    expect(deliveries.length).toBe(2);
+    expect(deliveryText()).toContain('Pendiente de reintento');
+    await answerDelivery(deliveryOf());
+    expect(deliveryText()).toContain('Enviada');
   });
 });

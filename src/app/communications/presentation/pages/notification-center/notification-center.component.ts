@@ -7,7 +7,10 @@ import { Observable, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { AdminShellComponent } from '../../../../shared/presentation/admin-shell/admin-shell.component';
 import { NOTIFICATIONS_PORT } from '../../../application/communications.ports';
 import {
-  Notification, NotificationPage, NotificationQuery, keepRead, lastPage, markInPage, parsePage, typeLabel
+  NotificationDelivery, channelLabel, deliveryStatusLabel, showsAttempts
+} from '../../../domain/model/notification-delivery.model';
+import {
+  Notification, NotificationPage,NotificationQuery, keepRead, lastPage, markInPage, parsePage, typeLabel
 } from '../../../domain/model/notification.model';
 
 type Result<T> = { value: T } | { error: HttpErrorResponse };
@@ -27,8 +30,12 @@ export class NotificationCenterComponent implements OnInit {
   // switchMap descarta la respuesta de una consulta anterior si llega tarde.
   private readonly listRequests = new Subject<NotificationQuery>();
   private readonly detailRequests = new Subject<string | null>();
+  private readonly deliveryRequests = new Subject<string | null>();
 
   readonly typeLabel = typeLabel;
+  readonly channelLabel = channelLabel;
+  readonly deliveryStatusLabel = deliveryStatusLabel;
+  readonly showsAttempts = showsAttempts;
   readonly query = signal<NotificationQuery | null>(null);
   readonly selectedId = signal<string | null>(null);
   readonly page = signal<NotificationPage | null>(null);
@@ -37,6 +44,9 @@ export class NotificationCenterComponent implements OnInit {
   readonly detail = signal<Notification | null>(null);
   readonly detailLoading = signal(false);
   readonly detailError = signal<string | null>(null);
+  readonly delivery = signal<NotificationDelivery | null>(null);
+  readonly deliveryLoading = signal(false);
+  readonly deliveryError = signal<string | null>(null);
   readonly busy = signal(false);
   readonly confirmingAll = signal(false);
   readonly notice = signal<string | null>(null);
@@ -57,6 +67,11 @@ export class NotificationCenterComponent implements OnInit {
       switchMap(id => id === null ? of(null) : this.settle(this.notifications.get(id))),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(result => { if (result) this.showDetail(result); });
+
+    this.deliveryRequests.pipe(
+      switchMap(id => id === null ? of(null) : this.settle(this.notifications.delivery(id))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(result => { if (result) this.showDelivery(result); });
 
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const next = { unreadOnly: params.get('estado') === 'no-leidas', page: parsePage(params.get('pagina')) };
@@ -84,10 +99,18 @@ export class NotificationCenterComponent implements OnInit {
     this.detailRequests.next(this.selectedId());
   }
 
+  /** El estado de entrega se consulta aparte: si falla, el detalle sigue visible. */
+  loadDelivery(): void {
+    this.deliveryLoading.set(this.selectedId() !== null);
+    this.deliveryError.set(null);
+    this.deliveryRequests.next(this.selectedId());
+  }
+
   /** Actualiza el panel sin perder filtro, página ni selección; lo visible se mantiene mientras responde. */
   refresh(): void {
     this.loadList();
     this.loadDetail();
+    this.loadDelivery();
   }
 
   markRead(id: string): void {
@@ -138,7 +161,9 @@ export class NotificationCenterComponent implements OnInit {
     this.selectedId.set(id);
     // Lo que ya está en la lista se muestra de inmediato mientras llega el detalle.
     this.detail.set(this.page()?.items.find(item => item.id === id) ?? null);
+    this.delivery.set(null);
     this.loadDetail();
+    this.loadDelivery();
   }
 
   private showList(result: Result<NotificationPage>): void {
@@ -171,6 +196,18 @@ export class NotificationCenterComponent implements OnInit {
       this.detailError.set('Esta notificación no existe o no pertenece a tu cuenta.');
     } else {
       this.detailError.set(this.message(result.error, 'No se pudo cargar el detalle.'));
+    }
+  }
+
+  private showDelivery(result: Result<NotificationDelivery>): void {
+    this.deliveryLoading.set(false);
+    if ('value' in result) { this.delivery.set(result.value); return; }
+    const { status } = result.error;
+    if (status === 404 || status === 400) {
+      this.delivery.set(null);
+      this.deliveryError.set('El estado de entrega no está disponible.');
+    } else {
+      this.deliveryError.set(this.message(result.error, 'No se pudo cargar el estado de entrega.'));
     }
   }
 
