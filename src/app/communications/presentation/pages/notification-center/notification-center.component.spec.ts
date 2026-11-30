@@ -104,6 +104,11 @@ describe('NotificationCenterComponent', () => {
     expect(lists[1].query).toEqual({ unreadOnly: false, page: 0 });
   });
 
+  it('links to the administrative notices', async () => {
+    await open();
+    expect(link('Ver avisos administrativos')?.getAttribute('href')).toBe('/notifications/administrative');
+  });
+
   it('goes back to the last page with data', async () => {
     await open('?estado=no-leidas&pagina=5');
     await answer(pageOf([], { page: 4, total: 21 }));

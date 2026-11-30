@@ -102,6 +102,12 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'notifications/administrative',
+    loadComponent: () => import('./communications/presentation/pages/administrative-notices/administrative-notices.component')
+      .then(module => module.AdministrativeNoticesComponent),
+    canActivate: [authGuard]
+  },
+  {
     path: '**',
     redirectTo: 'admin'
   }

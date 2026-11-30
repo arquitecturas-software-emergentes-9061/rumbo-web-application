@@ -26,6 +26,31 @@ describe('Notifications HTTP contract', () => {
     call.flush({ items: [], page: 2, size: 20, total: 0, unread: 0 });
   });
 
+  it('narrows the list by type and size', () => {
+    service.list({ unreadOnly: false, page: 0, size: 5, type: 'MAP_PUBLISHED' }).subscribe();
+    const call = http.expectOne(request => request.url === base);
+    expect(call.request.params.keys().sort()).toEqual(['page', 'size', 'type', 'unread']);
+    expect(call.request.params.get('type')).toBe('MAP_PUBLISHED');
+    expect(call.request.params.get('size')).toBe('5');
+    call.flush({ items: [], page: 0, size: 5, total: 0, unread: 0 });
+  });
+
+  it('narrows the list by site and priority', () => {
+    service.list({ unreadOnly: false, page: 0, siteId: 's1', priority: 'HIGH' }).subscribe();
+    const call = http.expectOne(request => request.url === base);
+    expect(call.request.params.keys().sort()).toEqual(['page', 'priority', 'siteId', 'size', 'unread']);
+    expect(call.request.params.get('siteId')).toBe('s1');
+    expect(call.request.params.get('priority')).toBe('HIGH');
+    call.flush({ items: [], page: 0, size: 20, total: 0, unread: 0 });
+  });
+
+  it('lists the sites of the session without sending any account', () => {
+    service.listSites().subscribe();
+    const call = http.expectOne({ method: 'GET', url: environment.apiUrl + '/sites' });
+    expect(call.request.params.keys()).toEqual([]);
+    call.flush([]);
+  });
+
   it('reads one notification escaping its id', () => {
     service.get('a/b').subscribe();
     const call = http.expectOne({ method: 'GET', url: base + '/a%2Fb' });
