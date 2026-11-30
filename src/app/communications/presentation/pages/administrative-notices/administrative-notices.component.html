@@ -12,18 +12,39 @@
   </header>
 
   <div class="toolbar">
-    @if (criteria().kind) {
-      <a class="outline" [routerLink]="[]" [queryParams]="{ tipo: null, pagina: null }" queryParamsHandling="merge">Ver todas las secciones</a>
-    }
+    <label>Sede
+      <select name="sede" [disabled]="sites() === null" (change)="filter('sede', $any($event.target).value)">
+        <option value="" [selected]="siteId() === null">Todas</option>
+        @for (site of sites() ?? []; track site.id) { <option [value]="site.id" [selected]="site.id === siteId()">{{ site.name }}</option> }
+      </select>
+    </label>
+    <label>Tipo
+      <select name="tipo" (change)="filter('tipo', $any($event.target).value)">
+        <option value="" [selected]="criteria().kind === null">Todos</option>
+        @for (kind of kinds; track kind.slug) { <option [value]="kind.slug" [selected]="kind === criteria().kind">{{ kind.title }}</option> }
+      </select>
+    </label>
+    <label>Prioridad
+      <select name="prioridad" (change)="filter('prioridad', $any($event.target).value)">
+        <option value="" [selected]="criteria().priority === null">Todas</option>
+        @for (item of priorities; track item.slug) { <option [value]="item.slug" [selected]="item === criteria().priority">{{ item.label }}</option> }
+      </select>
+    </label>
+    @if (hasCriteria()) { <a class="outline" [routerLink]="[]" [queryParams]="{}">Limpiar filtros</a> }
     <button class="outline" type="button" [disabled]="loading()" (click)="refresh()">Actualizar</button>
   </div>
 
   @if (sitesError()) {
     <div class="alert" role="alert">
-      <p>No se pudieron cargar tus sedes. Los avisos se muestran sin el nombre de la sede.</p>
+      <p>No se pudieron cargar tus sedes. Los avisos se muestran sin el nombre de la sede{{ criteria().requestedSite !== null ? ' y sin filtrar por ella' : '' }}.</p>
       <button class="outline" type="button" (click)="loadSites()">Reintentar sedes</button>
     </div>
   }
+
+  @if (unknownSite()) {
+    <p class="alert" role="alert">La sede indicada no está entre tus sedes. Se muestran los avisos sin filtrar por sede.</p>
+  }
+  @if (waitingSites()) { <p role="status">Comprobando la sede…</p> }
 
   <div class="sections" [class.sections--single]="criteria().kind">
     @for (section of sections(); track section.kind.slug) {
@@ -34,6 +55,9 @@
             <span class="muted">{{ current.total }} {{ current.total === 1 ? 'aviso' : 'avisos' }}</span>
           }
         </header>
+        @if (excludedBySite(section.kind)) {
+          <p class="muted">Los avisos de suscripción son de toda la clínica y no pertenecen a una sede. Elige «Todas» en Sede para verlos.</p>
+        }
         @if (section.state.loading) { <p role="status">Cargando avisos…</p> }
         @if (section.state.error; as text) {
           <p class="alert" role="alert">{{ text }}</p>
@@ -58,7 +82,7 @@
               }
             </ul>
           } @else {
-            <p class="muted">{{ section.kind.empty }}</p>
+            <p class="muted">{{ filtered() ? 'Ningún aviso coincide con los filtros.' : section.kind.empty }}</p>
           }
           @if (!criteria().kind && current.total > current.items.length) {
             <a class="outline see-all" [routerLink]="[]" [queryParams]="{ tipo: section.kind.slug, pagina: null }" queryParamsHandling="merge"

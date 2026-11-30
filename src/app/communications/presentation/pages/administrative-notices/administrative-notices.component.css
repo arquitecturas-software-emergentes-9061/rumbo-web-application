@@ -2,6 +2,8 @@
 .breadcrumb a { color: var(--primary-hover); text-underline-offset: 3px; }
 .toolbar, .pager, .meta, .section-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .toolbar { margin-bottom: 16px; align-items: end; }
+label { display: grid; gap: 4px; font-size: .8rem; font-weight: 600; }
+select { min-height: 40px; max-width: 100%; padding: 6px 10px; color: var(--ink); background: var(--panel); border: 1px solid var(--control-line); border-radius: var(--control-radius); font: inherit; font-weight: 400; }
 .sections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 24px; align-items: start; }
 .sections--single { grid-template-columns: minmax(0, 1fr); }
 .card { min-width: 0; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--panel-radius); overflow-wrap: anywhere; }

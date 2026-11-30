@@ -149,6 +149,98 @@ describe('AdministrativeNoticesComponent', () => {
     expect(element.textContent).toContain('Título a');
   });
 
+  const select = (name: string) => element.querySelector('select[name="' + name + '"]') as HTMLSelectElement;
+  const choose = async (name: string, value: string) => {
+    select(name).value = value;
+    select(name).dispatchEvent(new Event('change'));
+    await settle();
+  };
+
+  it('filters by site, type and priority in the API and keeps them in the URL', async () => {
+    await open('?tipo=mapas&pagina=2');
+    await answerSites();
+    await choose('sede', 's2');
+    await choose('prioridad', 'alta');
+    await choose('tipo', 'incidencias');
+    expect(TestBed.inject(Router).url).toBe(BASE + '?tipo=incidencias&sede=s2&prioridad=alta');
+    expect(lists[lists.length - 1].query)
+      .toEqual({ unreadOnly: false, page: 0, size: 20, type: 'INCIDENT_REPORTED', siteId: 's2', priority: 'HIGH' });
+    await answer(lists.length - 1, pageOf([]));
+    expect(element.textContent).toContain('Ningún aviso coincide con los filtros.');
+  });
+
+  it('offers only own sites and restores the filters of the URL', async () => {
+    await open('?tipo=mapas&sede=s2&prioridad=normal');
+    await answerSites();
+    expect(Array.from(select('sede').options).map(option => option.value)).toEqual(['', 's1', 's2']);
+    expect([select('sede').value, select('tipo').value, select('prioridad').value]).toEqual(['s2', 'mapas', 'normal']);
+  });
+
+  it('waits for the sites before filtering by the site of the URL', async () => {
+    await open('?tipo=mapas&sede=s1');
+    expect(lists.length).toBe(0);
+    expect(element.textContent).toContain('Comprobando la sede…');
+    await answerSites();
+    expect(lists.map(item => item.query.siteId)).toEqual(['s1']);
+    expect(element.textContent).not.toContain('Comprobando la sede…');
+  });
+
+  it('never sends a site that is not own', async () => {
+    await open('?sede=foreign');
+    await answerSites();
+    expect(lists.length).toBe(3);
+    expect(lists.every(item => item.query.siteId === undefined)).toBe(true);
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('no está entre tus sedes');
+    expect(select('sede').value).toBe('');
+  });
+
+  it('never sends an unverified site when the sites fail and applies it after the retry', async () => {
+    await open('?tipo=mapas&sede=s1');
+    await failSites();
+    expect(lists.map(item => item.query.siteId)).toEqual([undefined]);
+    await answer(0, pageOf([notice('a')]));
+    expect(element.textContent).toContain('Título a');
+    expect(element.textContent).toContain('sin filtrar por ella');
+    await click('Reintentar sedes');
+    await answerSites();
+    expect(lists[1].query.siteId).toBe('s1');
+    expect(element.textContent).not.toContain('Título a');
+  });
+
+  it('explains that subscription notices have no site instead of looking empty', async () => {
+    await open('?sede=s1');
+    await answerSites();
+    expect(lists.map(item => item.query.type)).toEqual(['MAP_PUBLISHED', 'INCIDENT_REPORTED']);
+    expect(section('suscripcion').textContent).toContain('no pertenecen a una sede');
+    await click('Actualizar');
+    expect(lists.some(item => item.query.type === 'SUBSCRIPTION_ACTIVATED')).toBe(false);
+  });
+
+  it('discards an invalid priority', async () => {
+    await open('?prioridad=URGENT');
+    expect(lists.every(item => item.query.priority === undefined)).toBe(true);
+    expect(element.textContent).not.toContain('Limpiar filtros');
+  });
+
+  it('clears every filter', async () => {
+    await open('?tipo=mapas&sede=s1&prioridad=alta&pagina=2');
+    await answerSites();
+    await click('Limpiar filtros');
+    expect(TestBed.inject(Router).url).toBe(BASE);
+    expect(lists.slice(-3).every(item => !item.query.siteId && !item.query.priority && item.query.size === 5)).toBe(true);
+    expect([select('sede').value, select('tipo').value, select('prioridad').value]).toEqual(['', '', '']);
+  });
+
+  it('ignores the late answer of a previous site', async () => {
+    await open('?tipo=mapas&sede=s1');
+    await answerSites();
+    await choose('sede', 's2');
+    await answer(1, pageOf([notice('new')]));
+    await answer(0, pageOf([notice('old')]));
+    expect(element.textContent).toContain('Título new');
+    expect(element.textContent).not.toContain('Título old');
+  });
+
   it('keeps the notices visible when the sites fail and retries them', async () => {
     await open();
     await failSites();

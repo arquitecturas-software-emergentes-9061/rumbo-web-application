@@ -16,6 +16,8 @@ export class NotificationsService implements NotificationsPort {
   list(query: NotificationQuery) {
     let params = new HttpParams().set('unread', query.unreadOnly).set('page', query.page).set('size', query.size ?? PAGE_SIZE);
     if (query.type) params = params.set('type', query.type);
+    if (query.siteId) params = params.set('siteId', query.siteId);
+    if (query.priority) params = params.set('priority', query.priority);
     return this.http.get<NotificationPage>(this.url, { params, headers: this.headers });
   }
 
