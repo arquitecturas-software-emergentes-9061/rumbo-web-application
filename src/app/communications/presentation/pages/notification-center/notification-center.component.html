@@ -110,6 +110,27 @@
           <div><dt>Fecha</dt><dd>{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
           <div><dt>Estado</dt><dd>{{ item.read ? 'Leída' : 'No leída' }}{{ item.readAt ? ' el ' + (item.readAt | date:'dd/MM/yyyy HH:mm') : '' }}</dd></div>
         </dl>
+        <section class="delivery" aria-labelledby="delivery-title" [attr.aria-busy]="deliveryLoading()">
+          <h3 id="delivery-title">Entrega</h3>
+          @if (deliveryLoading() && !delivery()) {
+            <p role="status">Cargando estado de entrega…</p>
+          }
+          @if (deliveryError(); as text) {
+            <p class="alert" role="alert">{{ text }}</p>
+            <button class="outline" type="button" (click)="loadDelivery()">Reintentar entrega</button>
+          }
+          @if (delivery(); as state) {
+            <dl>
+              <div><dt>Estado</dt><dd><span class="badge" [class.badge--success]="state.status === 'SENT'"
+                [class.badge--warning]="state.status === 'RETRY_PENDING'" [class.badge--error]="state.status === 'FAILED'">{{ deliveryStatusLabel(state.status) }}</span></dd></div>
+              <div><dt>Canal</dt><dd>{{ channelLabel(state.channel) }}</dd></div>
+              @if (showsAttempts(state.status)) { <div><dt>Intentos</dt><dd>{{ state.attempts }}</dd></div> }
+              @if (state.lastAttemptAt) { <div><dt>Último intento</dt><dd>{{ state.lastAttemptAt | date:'dd/MM/yyyy HH:mm' }}</dd></div> }
+              @if (state.nextAttemptAt) { <div><dt>Próximo intento</dt><dd>{{ state.nextAttemptAt | date:'dd/MM/yyyy HH:mm' }}</dd></div> }
+            </dl>
+            @if (state.status === 'FAILED' && state.finalState) { <p class="muted">No habrá más intentos.</p> }
+          }
+        </section>
       }
       <div class="actions">
       @if (detail(); as item) {
