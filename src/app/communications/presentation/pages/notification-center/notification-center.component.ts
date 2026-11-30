@@ -10,7 +10,7 @@ import {
   NotificationDelivery, channelLabel, deliveryStatusLabel, showsAttempts
 } from '../../../domain/model/notification-delivery.model';
 import {
-  Notification, NotificationPage,NotificationQuery, keepRead, lastPage, markInPage, parsePage, typeLabel
+  Notification, NotificationPage, NotificationQuery, keepRead, lastPage, markInPage, parsePage, typeLabel
 } from '../../../domain/model/notification.model';
 
 type Result<T> = { value: T } | { error: HttpErrorResponse };
