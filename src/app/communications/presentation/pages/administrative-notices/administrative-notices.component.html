@@ -1,0 +1,82 @@
+<app-admin-shell>
+  <header class="page-heading">
+    <nav class="breadcrumb" aria-label="Ubicación actual">
+      <a routerLink="/admin">Administración</a>
+      <span aria-hidden="true">/</span>
+      <a routerLink="/notifications">Notificaciones</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Avisos administrativos</span>
+    </nav>
+    <h1>Avisos administrativos</h1>
+    <p>Cambios de suscripción, mapas e incidencias de tu clínica</p>
+  </header>
+
+  <div class="toolbar">
+    @if (criteria().kind) {
+      <a class="outline" [routerLink]="[]" [queryParams]="{ tipo: null, pagina: null }" queryParamsHandling="merge">Ver todas las secciones</a>
+    }
+    <button class="outline" type="button" [disabled]="loading()" (click)="refresh()">Actualizar</button>
+  </div>
+
+  @if (sitesError()) {
+    <div class="alert" role="alert">
+      <p>No se pudieron cargar tus sedes. Los avisos se muestran sin el nombre de la sede.</p>
+      <button class="outline" type="button" (click)="loadSites()">Reintentar sedes</button>
+    </div>
+  }
+
+  <div class="sections" [class.sections--single]="criteria().kind">
+    @for (section of sections(); track section.kind.slug) {
+      <section class="card" [id]="section.kind.slug" [attr.aria-labelledby]="section.kind.slug + '-title'" [attr.aria-busy]="section.state.loading">
+        <header class="section-heading">
+          <h2 [id]="section.kind.slug + '-title'">{{ section.kind.title }}</h2>
+          @if (section.state.page; as current) {
+            <span class="muted">{{ current.total }} {{ current.total === 1 ? 'aviso' : 'avisos' }}</span>
+          }
+        </header>
+        @if (section.state.loading) { <p role="status">Cargando avisos…</p> }
+        @if (section.state.error; as text) {
+          <p class="alert" role="alert">{{ text }}</p>
+          <button class="outline" type="button" (click)="load(section.kind)">Reintentar</button>
+        }
+        @if (section.state.page; as current) {
+          @if (current.items.length) {
+            <ul class="items">
+              @for (item of current.items; track item.id) {
+                <li>
+                  <a class="item" [class.item--unread]="!item.read" routerLink="/notifications" [queryParams]="{ id: item.id }">
+                    <span class="item-title">{{ item.title }}</span>
+                    <span>{{ item.message }}</span>
+                    <span class="meta">
+                      <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
+                      @if (siteName(item.siteId, sites()); as name) { <span>{{ name }}</span> }
+                      <span class="badge" [class.badge--unread]="!item.read">{{ item.read ? 'Leída' : 'No leída' }}</span>
+                      <span class="badge" [class.badge--warning]="item.priority === 'HIGH'">{{ item.priority === 'HIGH' ? 'Prioridad alta' : 'Prioridad normal' }}</span>
+                    </span>
+                  </a>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted">{{ section.kind.empty }}</p>
+          }
+          @if (!criteria().kind && current.total > current.items.length) {
+            <a class="outline see-all" [routerLink]="[]" [queryParams]="{ tipo: section.kind.slug, pagina: null }" queryParamsHandling="merge"
+              [attr.aria-label]="'Ver todos los avisos de ' + section.kind.title">Ver todos</a>
+          }
+          @if (criteria().kind && pageCount(current) > 1) {
+            <nav class="pager" aria-label="Páginas de avisos">
+              @if (current.page > 0) {
+                <a class="outline" [routerLink]="[]" [queryParams]="{ pagina: current.page > 1 ? current.page : null }" queryParamsHandling="merge">Anterior</a>
+              }
+              <span>Página {{ current.page + 1 }} de {{ pageCount(current) }}</span>
+              @if (current.page + 1 < pageCount(current)) {
+                <a class="outline" [routerLink]="[]" [queryParams]="{ pagina: current.page + 2 }" queryParamsHandling="merge">Siguiente</a>
+              }
+            </nav>
+          }
+        }
+      </section>
+    }
+  </div>
+</app-admin-shell>
