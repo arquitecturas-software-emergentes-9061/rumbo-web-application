@@ -1,0 +1,126 @@
+<app-admin-shell>
+  <header class="page-heading">
+    <nav class="breadcrumb" aria-label="Ubicación actual">
+      <a routerLink="/admin">Administración</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Notificaciones</span>
+    </nav>
+    <h1>Notificaciones</h1>
+    <p>Consulta los eventos de tu cuenta y de tu clínica</p>
+  </header>
+
+  <div class="toolbar">
+    <nav class="filters" aria-label="Filtrar notificaciones">
+      <a class="outline" [routerLink]="[]" [queryParams]="{ estado: null, pagina: null }" queryParamsHandling="merge"
+        [attr.aria-current]="unreadOnly() ? null : 'true'">Todas</a>
+      <a class="outline" [routerLink]="[]" [queryParams]="{ estado: 'no-leidas', pagina: null }" queryParamsHandling="merge"
+        [attr.aria-current]="unreadOnly() ? 'true' : null">No leídas</a>
+    </nav>
+    @if (page(); as current) {
+      <p class="counter">{{ current.unread }} sin leer</p>
+      @if (current.unread > 0 && !confirmingAll()) {
+        <button class="outline" type="button" [disabled]="busy()" (click)="confirmingAll.set(true)">Marcar todas como leídas</button>
+      }
+    }
+    <button class="outline" type="button" [disabled]="loading() || busy()" (click)="refresh()">Actualizar</button>
+  </div>
+
+  @if (confirmingAll()) {
+    <div class="card confirm" role="group" aria-labelledby="confirm-text">
+      <p id="confirm-text">
+        Se marcarán como leídas todas las notificaciones de tu cuenta@if (page(); as current) { ({{ current.unread }} sin leer)},
+        incluidas las de otras páginas y filtros.
+      </p>
+      <div class="actions">
+        <button class="outline" type="button" [disabled]="busy()" (click)="markAllRead()">{{ busy() ? 'Marcando…' : 'Confirmar' }}</button>
+        <button class="outline" type="button" [disabled]="busy()" (click)="confirmingAll.set(false)">Cancelar</button>
+      </div>
+    </div>
+  }
+  @if (notice(); as text) { <p class="notice" role="status">{{ text }}</p> }
+  @if (actionError(); as text) { <p class="alert" role="alert">{{ text }}</p> }
+
+  <div class="center-grid">
+    <section class="card" aria-labelledby="list-title" [attr.aria-busy]="loading()">
+      <h2 id="list-title">Bandeja</h2>
+      @if (loading()) {
+        <p role="status">Cargando notificaciones…</p>
+      }
+      @if (error(); as text) {
+        <p class="alert" role="alert">{{ text }}</p>
+        <button class="outline" type="button" (click)="loadList()">Reintentar</button>
+      }
+      @if (page(); as current) {
+        @if (current.items.length) {
+          <ul class="items">
+            @for (item of current.items; track item.id) {
+              <li>
+                <a class="item" [class.item--unread]="!item.read" [routerLink]="[]" [queryParams]="{ id: item.id }"
+                  queryParamsHandling="merge" [attr.aria-current]="item.id === selectedId() ? 'true' : null">
+                  <span class="item-title">{{ item.title }}</span>
+                  <span class="meta">
+                    <span>{{ typeLabel(item.type) }}</span>
+                    <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
+                    <span class="badge" [class.badge--unread]="!item.read">{{ item.read ? 'Leída' : 'No leída' }}</span>
+                    @if (item.priority === 'HIGH') { <span class="badge badge--warning">Prioridad alta</span> }
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        } @else if (unreadOnly()) {
+          <p>No tienes notificaciones sin leer.</p>
+        } @else {
+          <p>Aún no tienes notificaciones.</p>
+        }
+        @if (pageCount() > 1) {
+          <nav class="pager" aria-label="Páginas de notificaciones">
+            @if (current.page > 0) {
+              <a class="outline" [routerLink]="[]" [queryParams]="{ pagina: current.page > 1 ? current.page : null }"
+                queryParamsHandling="merge">Anterior</a>
+            }
+            <span>Página {{ current.page + 1 }} de {{ pageCount() }}</span>
+            @if (current.page + 1 < pageCount()) {
+              <a class="outline" [routerLink]="[]" [queryParams]="{ pagina: current.page + 2 }"
+                queryParamsHandling="merge">Siguiente</a>
+            }
+          </nav>
+        }
+      }
+    </section>
+
+    <section class="card detail" aria-labelledby="detail-title">
+      <h2 id="detail-title">Detalle</h2>
+      @if (selectedId() === null) {
+        <p class="muted">Elige una notificación para ver su detalle.</p>
+      }
+      @if (detailLoading() && !detail()) {
+        <p role="status">Cargando detalle…</p>
+      }
+      @if (detailError(); as text) {
+        <p class="alert" role="alert">{{ text }}</p>
+        <button class="outline" type="button" (click)="loadDetail()">Reintentar</button>
+      }
+      @if (detail(); as item) {
+        <h3>{{ item.title }}</h3>
+        <p class="message">{{ item.message }}</p>
+        <dl>
+          <div><dt>Tipo</dt><dd>{{ typeLabel(item.type) }}</dd></div>
+          <div><dt>Prioridad</dt><dd>{{ item.priority === 'HIGH' ? 'Alta' : 'Normal' }}</dd></div>
+          <div><dt>Fecha</dt><dd>{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }}</dd></div>
+          <div><dt>Estado</dt><dd>{{ item.read ? 'Leída' : 'No leída' }}{{ item.readAt ? ' el ' + (item.readAt | date:'dd/MM/yyyy HH:mm') : '' }}</dd></div>
+        </dl>
+      }
+      <div class="actions">
+      @if (detail(); as item) {
+        @if (!item.read) {
+          <button class="outline" type="button" [disabled]="busy()" (click)="markRead(item.id)">Marcar como leída</button>
+        }
+      }
+      @if (selectedId() !== null) {
+        <a class="outline" [routerLink]="[]" [queryParams]="{ id: null }" queryParamsHandling="merge">Cerrar detalle</a>
+      }
+      </div>
+    </section>
+  </div>
+</app-admin-shell>

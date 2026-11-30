@@ -6,8 +6,9 @@ The web application implements the Rumbo contexts used by its current screens:
 | --- | --- |
 | `iam` | Administrator sign-in, sign-up, session verification, and password recovery |
 | `planning` | Clinics, sites, floors, plans, calibration, draft graphs, map editing, and beacons |
+| `communications` | Notification center of the administrator account |
 
-Other contexts from the project report (`profiles`, `subscriptions`, `communications`, `navigation`, and `analytics`) have no separate web feature here yet. The administrator home and reusable layouts live in `shared/presentation`; they do not own domain rules.
+Other contexts from the project report (`profiles`, `subscriptions`, `navigation`, and `analytics`) have no separate web feature here yet. The administrator home and reusable layouts live in `shared/presentation`; they do not own domain rules.
 
 Each implemented context uses four layers:
 

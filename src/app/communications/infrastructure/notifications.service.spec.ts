@@ -1,0 +1,49 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { environment } from '../../../environments/environment';
+import { NotificationsService } from './notifications.service';
+
+describe('Notifications HTTP contract', () => {
+  let service: NotificationsService;
+  let http: HttpTestingController;
+  const base = environment.apiUrl + '/notifications';
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(NotificationsService);
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  it('lists a page in Spanish without sending any account or organization', () => {
+    service.list({ unreadOnly: true, page: 2 }).subscribe();
+    const call = http.expectOne(request => request.method === 'GET' && request.url === base);
+    expect(call.request.params.keys().sort()).toEqual(['page', 'size', 'unread']);
+    expect(call.request.params.get('unread')).toBe('true');
+    expect(call.request.params.get('page')).toBe('2');
+    expect(call.request.params.get('size')).toBe('20');
+    expect(call.request.headers.get('Accept-Language')).toBe('es-PE');
+    call.flush({ items: [], page: 2, size: 20, total: 0, unread: 0 });
+  });
+
+  it('reads one notification escaping its id', () => {
+    service.get('a/b').subscribe();
+    const call = http.expectOne({ method: 'GET', url: base + '/a%2Fb' });
+    expect(call.request.headers.get('Accept-Language')).toBe('es-PE');
+    call.flush({});
+  });
+
+  it('marks one as read', () => {
+    service.markRead('n1').subscribe();
+    const call = http.expectOne({ method: 'POST', url: base + '/n1/read' });
+    expect(call.request.headers.get('Accept-Language')).toBe('es-PE');
+    call.flush({});
+  });
+
+  it('marks all as read and reports how many changed', () => {
+    let updated = 0;
+    service.markAllRead().subscribe(value => updated = value);
+    http.expectOne({ method: 'POST', url: base + '/read-all' }).flush({ updated: 4 });
+    expect(updated).toBe(4);
+  });
+});
