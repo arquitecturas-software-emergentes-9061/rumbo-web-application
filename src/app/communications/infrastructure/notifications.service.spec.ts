@@ -58,6 +58,13 @@ describe('Notifications HTTP contract', () => {
     call.flush({});
   });
 
+  it('reads the delivery status escaping the id and without sending any account', () => {
+    service.delivery('a/b').subscribe();
+    const call = http.expectOne({ method: 'GET', url: base + '/a%2Fb/delivery' });
+    expect(call.request.params.keys()).toEqual([]);
+    call.flush({});
+  });
+
   it('marks one as read', () => {
     service.markRead('n1').subscribe();
     const call = http.expectOne({ method: 'POST', url: base + '/n1/read' });
