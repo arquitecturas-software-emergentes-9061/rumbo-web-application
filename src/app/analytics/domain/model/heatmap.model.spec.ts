@@ -48,7 +48,7 @@ describe('disorientation heatmap', () => {
   });
 
   it('turns calendar dates into the half-open UTC period and rejects invalid ranges', () => {
-    expect(toPeriod('2026-09-01', '2026-09-30')).toEqual({ from: '2026-09-01T00:00:00.000Z', to: '2026-10-01T00:00:00.000Z' });
+    expect(toPeriod('2026-09-01', '2026-09-30')).toEqual({ from: '2026-09-01T05:00:00.000Z', to: '2026-10-01T05:00:00.000Z' });
     expect(toPeriod('2026-09-30', '2026-09-01')).toEqual({ error: expect.stringContaining('posterior') });
     expect(toPeriod('', '2026-09-01')).toEqual({ error: expect.stringContaining('Elige') });
     expect(toPeriod('2025-01-01', '2026-09-01')).toEqual({ error: expect.stringContaining('366') });

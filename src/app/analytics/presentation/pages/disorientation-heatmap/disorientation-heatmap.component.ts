@@ -13,7 +13,8 @@ import { IncidentLayerSelectorComponent, IncidentListComponent, IncidentMarksCom
 import { IncidentLayerState } from '../../components/incident-layer/incident-layer.state';
 
 const DAY = 24 * 60 * 60 * 1000;
-const isoDate = (time: number) => new Date(time).toISOString().slice(0, 10);
+// Days of Lima, which is UTC-5 all year.
+const isoDate = (time: number) => new Date(time - 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 @Component({
   selector: 'app-disorientation-heatmap',

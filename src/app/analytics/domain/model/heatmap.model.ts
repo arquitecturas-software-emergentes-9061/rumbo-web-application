@@ -118,11 +118,11 @@ export const MAX_PERIOD_DAYS = 366;
 
 export type PeriodResult = { from: string; to: string } | { error: string };
 
-/** Turns calendar dates (YYYY-MM-DD, both included) into the half-open UTC interval the API expects. */
+/** Turns calendar dates of Lima (YYYY-MM-DD, both included) into the half-open interval the API expects. */
 export function toPeriod(fromDate: string, toDate: string): PeriodResult {
   if (!fromDate || !toDate) return { error: 'Elige la fecha de inicio y la de fin.' };
-  const from = Date.parse(`${fromDate}T00:00:00Z`);
-  const lastDay = Date.parse(`${toDate}T00:00:00Z`);
+  const from = Date.parse(`${fromDate}T00:00:00-05:00`);
+  const lastDay = Date.parse(`${toDate}T00:00:00-05:00`);
   if (Number.isNaN(from) || Number.isNaN(lastDay)) return { error: 'Las fechas no son válidas.' };
   if (from > lastDay) return { error: 'La fecha de inicio no puede ser posterior a la de fin.' };
   const to = lastDay + 24 * 60 * 60 * 1000;
