@@ -1,0 +1,65 @@
+<figure>
+  <figcaption>
+    <h3>{{ title() }}</h3>
+    <p>{{ description() }}</p>
+    @if (series().length > 1) {
+      <ul class="legend">
+        @for (item of series(); track item.label) {
+          <li><span class="swatch" [style.background]="item.color"></span>{{ item.label }}</li>
+        }
+      </ul>
+    }
+  </figcaption>
+  <div class="canvas">
+    <svg [attr.viewBox]="viewBox" role="img" tabindex="0" [attr.aria-label]="summary() + ' Usa las flechas para recorrer las fechas.'"
+      (pointermove)="move($event)" (pointerdown)="move($event)" (pointerleave)="active.set(null)" (keydown)="key($event)" (blur)="active.set(null)">
+      @for (tick of ticks(); track tick.value) {
+        <line class="grid" [attr.x1]="plot.left" [attr.x2]="edge()" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+        <text class="axis" text-anchor="end" [attr.x]="plot.left - 8" [attr.y]="tick.y + 4">{{ tick.value }}</text>
+      }
+      @for (date of dates(); track date.index) {
+        <text class="axis" text-anchor="middle" [attr.x]="date.x" [attr.y]="bottom + 28">{{ date.label }}</text>
+      }
+      @if (cursor(); as position) {
+        <line class="cursor" [attr.x1]="position.x" [attr.x2]="position.x" [attr.y1]="plot.top" [attr.y2]="bottom" />
+      }
+      @if (kind() === 'bar') {
+        @for (bar of bars(); track bar.index) {
+          <path class="bar" [attr.d]="bar.path" [attr.fill]="series()[0].color" [class.dim]="cursor() && cursor()!.index !== bar.index" />
+        }
+      } @else {
+        @for (line of lines(); track line.label) {
+          <path class="line" [attr.d]="line.path" [attr.stroke]="line.color" />
+          @if (line.points.length === 1) { <circle class="dot" r="4" [attr.cx]="line.points[0].x" [attr.cy]="line.points[0].y" [attr.fill]="line.color" /> }
+          @if (cursor(); as position) {
+            <circle class="dot" r="4" [attr.cx]="line.points[position.index].x" [attr.cy]="line.points[position.index].y" [attr.fill]="line.color" />
+          }
+        }
+        @for (end of endLabels(); track end.label) {
+          <text class="end" [attr.x]="edge() + 6" [attr.y]="end.y + 4">{{ end.label }}</text>
+        }
+      }
+    </svg>
+    @if (detail(); as item) {
+      <div class="tooltip" role="status" [class.flip]="cursor()!.left > 55" [style.left.%]="cursor()!.left">
+        <strong>{{ item.label }}</strong>
+        @for (row of item.rows; track row.label) {
+          <span><i [style.background]="row.color"></i>{{ row.label }}: <b>{{ row.value }}</b></span>
+        }
+      </div>
+    }
+  </div>
+  <details>
+    <summary>Ver los datos en tabla</summary>
+    <div class="scroll" tabindex="0" role="region" [attr.aria-label]="'Datos de ' + title()">
+      <table>
+        <thead><tr><th scope="col">Fecha</th>@for (item of series(); track item.label) { <th scope="col">{{ item.label }}</th> }</tr></thead>
+        <tbody>
+          @for (label of labels(); track $index; let row = $index) {
+            <tr><th scope="row">{{ label }}</th>@for (item of series(); track item.label) { <td>{{ item.values[row] }}</td> }</tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </details>
+</figure>
