@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { renderPdfPreview } from '../floor-plan-calibration/plan-preview';
 import { Component, DestroyRef, HostListener, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { MapPublicationPanelComponent } from '../../components/map-publication-panel/map-publication-panel.component';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -121,6 +122,9 @@ export class MapEditorComponent implements OnInit {
   readonly serverAlerts = signal<GraphAlert[]>([]);
   /** Rooms and walls of the last model applied to the draft, kept as read-only context. */
   readonly backdrop = signal<ModelProposal | null>(null);
+  /** Uploaded plan shown under the graph, so it can be traced by hand even when no model could be generated. */
+  readonly planImage = signal<string | null>(null);
+  private planImageKey: string | null = null;
   readonly backdropLoading = signal(false);
   readonly backdropUnavailable = signal(false);
 
@@ -351,6 +355,8 @@ export class MapEditorComponent implements OnInit {
   }
 
   constructor() {
+    effect(() => this.loadPlanImage(this.siteId(), this.floorId(), this.versionId()));
+    this.destroyRef.onDestroy(() => this.replacePlanImage(null, null));
     effect(() => {
       const editing = this.activeEditor();
       const node = editing.selectedNode();
@@ -380,6 +386,34 @@ export class MapEditorComponent implements OnInit {
   @HostListener('window:beforeunload', ['$event'])
   protected warnBeforeUnload(event: BeforeUnloadEvent): void {
     if (this.editor.dirty() || (this.proposal() && this.previewEditor.dirty())) event.preventDefault();
+  }
+
+  private loadPlanImage(siteId: string | null, floorId: string | null, versionId: string | null): void {
+    const key = siteId && floorId && versionId ? `${siteId}|${floorId}|${versionId}` : null;
+    if (key === this.planImageKey) return;
+    this.replacePlanImage(key, null);
+    if (!key) return;
+    this.plansApi.original(siteId!, floorId!, versionId!).subscribe({
+      next: async response => {
+        const body = response.body;
+        if (!body || this.planImageKey !== key) return;
+        try {
+          const image = body.type === 'application/pdf' || response.headers.get('Content-Type')?.startsWith('application/pdf')
+            ? await renderPdfPreview(body) : body;
+          if (this.planImageKey === key) this.replacePlanImage(key, URL.createObjectURL(image));
+        } catch {
+          // The editor still works without the picture of the plan.
+        }
+      },
+      error: () => undefined
+    });
+  }
+
+  private replacePlanImage(key: string | null, url: string | null): void {
+    const previous = this.planImage();
+    if (previous) URL.revokeObjectURL(previous);
+    this.planImageKey = key;
+    this.planImage.set(url);
   }
 
   ngOnInit(): void {
