@@ -39,10 +39,11 @@
       <section class="card" role="status">
         <h2>Mapa publicado</h2>
         <p>La sede ya utiliza esta versión oficial. El borrador publicado queda protegido frente a nuevas ediciones.</p>
+        <p class="published-version"><strong>Versión oficial:</strong><span>{{ ' ' + published }}</span></p>
         <a routerLink="/planning/maps" [queryParams]="{ siteId: siteId(), floorId: floorId() }" class="outline link-button">Volver a los planos</a>
       </section>
     } @else {
-    <div [inert]="publishing()">
+    <div [inert]="publishing() || validating()">
     <div class="toolbar" role="toolbar" aria-label="Acciones del modelo">
       <button type="button" class="primary generate" [disabled]="!canGenerate()" (click)="generate()">
         {{ generating() ? 'Generando…' : '✧ Generar modelo' }}
@@ -69,8 +70,11 @@
         @if (graphErrorCount() > 0 || unconfirmedScale()) {
           <p class="hint">Resuelve las observaciones del modelo y confirma la escala de todos los pisos.</p>
         }
+        @if (validationNotice(); as notice) {
+          <p role="status" aria-live="polite">{{ notice }}</p>
+        }
         @if (!publicationReview()) {
-          <button type="button" class="outline" [disabled]="!canPublish()" (click)="reviewPublication()">Revisar publicación</button>
+          <button type="button" class="outline" [disabled]="!canValidate()" (click)="reviewPublication()">Validar mapa</button>
         } @else {
           <p>Se publicará un mapa con {{ editor.plans().length }} {{ editor.plans().length === 1 ? 'piso' : 'pisos' }},
             {{ editor.graph().nodes.length }} {{ editor.graph().nodes.length === 1 ? 'nodo' : 'nodos' }} y
@@ -205,7 +209,7 @@
           }
           <app-graph-canvas [nodes]="activeEditor().floorNodes()" [connections]="activeEditor().floorConnections()"
             [verticalConnections]="activeEditor().floorVerticalConnections()"
-            [walls]="activeEditor().floorWalls()" [doors]="activeEditor().floorDoors()"
+            [walls]="activeEditor().floorWalls()" [obstacles]="activeEditor().floorObstacles()" [doors]="activeEditor().floorDoors()"
             [destinations]="activeEditor().graph().destinations" [plan]="activeEditor().plan()" [tool]="activeEditor().tool()"
             [selection]="activeEditor().selection()" [pendingFrom]="activeEditor().pendingFrom()" [backdrop]="backdrop()"
             [showSourceGeometry]="false"
@@ -510,6 +514,7 @@
       </aside>
     </div>
     </div>
+    @if (validating()) { <p role="status" aria-live="polite">Validando el borrador y las balizas. El mapa aún no se publicará…</p> }
     @if (publishing()) { <p role="status" aria-live="polite">Validando y publicando la versión guardada…</p> }
     }
   }

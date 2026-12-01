@@ -44,3 +44,6 @@
 .editable-door.selected { stroke: #1688b8; }
 .geometry-hit { stroke: transparent; cursor: pointer; }
 .alert-target { fill: rgb(236 142 30 / .14); stroke: #c54520; pointer-events: none; }
+
+.saved-obstacle { fill: #506a80; opacity: .65; pointer-events: none; }
+.saved-obstacle.window { fill: #7c9aa8; }

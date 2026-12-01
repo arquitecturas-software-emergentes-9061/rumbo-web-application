@@ -25,7 +25,7 @@ export class DraftGraphService implements DraftGraphPort {
     const connections = previous < 0 ? [...graph.connections, connection] :
       graph.connections.map(item => item.id === connection.id ? connection : item);
     return this.http.put<DraftGraph>(url, { nodes: graph.nodes, connections, destinations: graph.destinations,
-      walls: graph.walls, doors: graph.doors },
+      walls: graph.walls, doors: graph.doors, obstacles: graph.obstacles },
       { headers: { 'If-Match': etag }, observe: 'response' }).pipe(map(response => this.snapshot(response)));
   }
 

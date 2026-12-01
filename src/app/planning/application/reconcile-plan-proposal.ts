@@ -96,7 +96,7 @@ function mergeFloor(existing: EditorGraph | undefined, generated: EditorGraph, p
     }),
     ...existing.destinations.filter(destination => nodeIds.has(destination.nodeId))
   ]);
-  return { nodes, connections, destinations, walls: generated.walls, doors: generated.doors };
+  return { nodes, connections, destinations, walls: generated.walls, doors: generated.doors, obstacles: generated.obstacles };
 }
 
 function stableEnvironmentNode(zone: ModelZone | undefined, graph: EditorGraph, plan: PlanBounds): GraphNode | null {

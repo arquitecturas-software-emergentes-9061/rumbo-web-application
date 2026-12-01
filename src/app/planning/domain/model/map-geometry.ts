@@ -1,5 +1,6 @@
 import { EditorGraph, MapDoor, MapWall, PlanBounds } from './map-graph.types';
 import { ModelProposal } from './plan-interpretation';
+import { obstacleTraversalIssue } from './obstacle-traversal';
 
 export function validWall(wall: MapWall, plan: PlanBounds | null): boolean {
   return !!plan && wall.floorId === plan.floorId && wall.planVersionId === plan.planVersionId
@@ -33,6 +34,10 @@ export function crossingConflictDetails(graph: EditorGraph): GeometryConflict[] 
   for (const [linkIndex, link] of graph.connections.entries()) {
     const a = nodes.get(link.sourceNodeId), b = nodes.get(link.targetNodeId);
     if (!a || !b || a.floorId !== b.floorId || a.planVersionId !== b.planVersionId) continue;
+    if (obstacleTraversalIssue(graph, a, b)) {
+      conflicts.push({ connectionId: link.id, point: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+        message: `La conexión ${linkIndex + 1} atraviesa un obstáculo. Modifica el recorrido para rodearlo.` });
+    }
     let linkedDoor = false;
     let hasWall = false;
     let blockedCrossing = false;

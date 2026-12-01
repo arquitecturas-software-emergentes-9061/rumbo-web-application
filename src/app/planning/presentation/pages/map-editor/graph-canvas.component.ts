@@ -1,6 +1,6 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import { GraphConnection, GraphNode } from '../../../domain/model/map-graph.types';
-import { Destination, PlanBounds, MapWall, MapDoor } from '../../../domain/model/map-graph.types';
+import { Destination, PlanBounds, MapWall, MapDoor, MapObstacle } from '../../../domain/model/map-graph.types';
 import { doorSegment } from '../../../domain/model/map-geometry';
 import { Selection, Tool } from '../../../application/graph-editor-state';
 import { verticalConnectionsForFloor } from '../../../domain/model/vertical-connection';
@@ -31,6 +31,7 @@ export class GraphCanvasComponent {
   readonly pendingFrom = input<string | null>(null);
   readonly walls = input<MapWall[]>([]);
   readonly doors = input<MapDoor[]>([]);
+  readonly obstacles = input<MapObstacle[]>([]);
   /** Rooms and walls of the last applied model, drawn read-only behind the graph for context. */
   readonly backdrop = input<ModelProposal | null>(null);
   readonly interactiveZones = input(false);

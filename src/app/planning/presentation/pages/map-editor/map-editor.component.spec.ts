@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { AUTH_PORT } from '../../../../iam/application/iam.ports';
 import { SITES_PORT } from '../../../application/planning.ports';
 import { PlanInterpretation, PlanVersion } from '../../../application/floor-plan.contracts';
@@ -34,7 +34,7 @@ describe('MapEditorComponent', () => {
   });
   const sites = { loadSites: () => of([site]), loadFloors: vi.fn() };
   const plans = { list: vi.fn(), interpret: vi.fn() };
-  const drafts = { load: vi.fn(), save: vi.fn(), createFirstDraft: vi.fn(), publish: vi.fn() };
+  const drafts = { load: vi.fn(), save: vi.fn(), createFirstDraft: vi.fn(), publish: vi.fn(), validate: vi.fn() };
   const draft = (scale: number | null = 0.5, graph: DraftSnapshot['graph'] = { nodes: [], connections: [], destinations: [] }): DraftSnapshot => ({
     siteId: 'site', mapId: 'm', modelVersionId: 'v', etag: '"rev-1"', graph,
     plans: [{ floorId: 'floor', planVersionId: 'pv', widthUnits: 100, heightUnits: 60, metersPerUnit: scale }]
@@ -100,6 +100,8 @@ describe('MapEditorComponent', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    drafts.validate.mockImplementation((snapshot: DraftSnapshot) => of({ siteId: snapshot.siteId, mapId: snapshot.mapId,
+      modelVersionId: snapshot.modelVersionId, editRevision: 1, valid: true, issues: [] }));
     sites.loadFloors.mockReturnValue(of([floor]));
     drafts.load.mockReturnValue(of(draft()));
     plans.interpret.mockReturnValue(of(result()));
@@ -124,9 +126,12 @@ describe('MapEditorComponent', () => {
   it('requires a saved calibrated draft and explicit review before publishing', () => {
     drafts.load.mockReturnValue(of(savedPublishableDraft()));
     create([svg]);
-    expect(component.canPublish()).toBe(true);
+    expect(component.canPublish()).toBe(false);
     component.publish();
     expect(drafts.publish).not.toHaveBeenCalled();
+    component.reviewPublication();
+    expect(drafts.validate).toHaveBeenCalledOnce();
+    expect(component.canPublish()).toBe(true);
     component.editor.moveTo('a', 2, 1);
     expect(component.canPublish()).toBe(false);
     component.editor.load(savedPublishableDraft().graph, [{ ...savedPublishableDraft().plans[0], metersPerUnit: null }]);
@@ -148,6 +153,7 @@ describe('MapEditorComponent', () => {
     expect(component.canPublish()).toBe(false);
     expect(fixture.nativeElement.querySelector('.editor')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('Mapa publicado');
+    expect(fixture.nativeElement.querySelector('.published-version').textContent).toContain('v');
   });
 
   it('keeps the draft after rejection and shows beacon observations', () => {
@@ -172,6 +178,47 @@ describe('MapEditorComponent', () => {
     expect(component.publicationReview()).toBe(false);
     expect(component.publicationFailure()).toContain('El borrador cambió');
     expect(component.publishedVersion()).toBeNull();
+  });
+
+  it('waits for server validation without publishing and rejects a double request', () => {
+    drafts.load.mockReturnValue(of(savedPublishableDraft()));
+    const response = new Subject<any>(); drafts.validate.mockReturnValue(response);
+    create([svg]); component.reviewPublication(); component.reviewPublication();
+    expect(drafts.validate).toHaveBeenCalledOnce(); expect(component.validating()).toBe(true);
+    expect(component.canPublish()).toBe(false); expect(drafts.publish).not.toHaveBeenCalled();
+    response.next({ valid: true, issues: [] }); response.complete();
+    expect(component.canPublish()).toBe(true); expect(component.publicationReview()).toBe(true);
+    expect(drafts.publish).not.toHaveBeenCalled();
+  });
+
+  it('shows failed server assessment without publishing or losing the draft', () => {
+    drafts.load.mockReturnValue(of(savedPublishableDraft()));
+    drafts.validate.mockReturnValue(of({ valid: false, issues: [{ code: 'INVALID_BEACON_PLACEMENT',
+      elementType: 'BEACON', elementId: 'bad-beacon', message: 'Outside' }] }));
+    create([svg]); component.reviewPublication();
+    expect(component.canPublish()).toBe(false); expect(component.publicationReview()).toBe(false);
+    expect(component.draft()).not.toBeNull(); expect(component.tab()).toBe('alerts');
+    expect(component.serverAlerts()[0].elementId).toBe('bad-beacon');
+    expect(drafts.publish).not.toHaveBeenCalled();
+  });
+
+  it('requires fresh validation after saving a new revision', () => {
+    drafts.load.mockReturnValue(of(savedPublishableDraft())); create([svg]); component.reviewPublication();
+    expect(component.canPublish()).toBe(true);
+    component.editor.moveTo('a', 2, 1);
+    drafts.save.mockReturnValue(of({ ...savedPublishableDraft(), etag: '\"rev-2\"', graph: component.editor.graph() }));
+    component.save(); expect(component.canPublish()).toBe(false);
+    expect(component.validatedRevision()).toBeNull(); expect(component.publicationReview()).toBe(false);
+  });
+
+  it.each([0, 403, 412])('recovers from validation error %s without calling publish', status => {
+    drafts.load.mockReturnValue(of(savedPublishableDraft()));
+    drafts.validate.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+    create([svg]); component.reviewPublication();
+    expect(component.validating()).toBe(false); expect(component.publicationFailure()).toBeTruthy();
+    expect(component.canPublish()).toBe(false); expect(component.draft()).not.toBeNull();
+    expect(component.publicationNeedsReload()).toBe(status === 412);
+    expect(drafts.publish).not.toHaveBeenCalled();
   });
 
   it('selects the current plan and enables generation for any stored format', () => {

@@ -22,7 +22,7 @@ import {
   CONNECTION_TYPES, ConnectionAccessibility, ConnectionType, DESTINATION_TYPES, DestinationType, NODE_TYPES, NodeType, nodeTypeFor,
   ProposalAssignments, reconcileDestinations
 } from '../../../domain/model/graph-model';
-import { GraphAlert, countErrors, validateFloorProposal } from '../../../domain/model/graph-validation';
+import { GraphAlert, countErrors, validateFloorProposal, fromServerIssues } from '../../../domain/model/graph-validation';
 import { crossingConflictDetails, crossingConflicts, doorSegment, proposalGeometry } from '../../../domain/model/map-geometry';
 import { DraftSnapshot, SaveFailure } from '../../../application/map-editor.contracts';
 import { classifySaveError } from './save-error';
@@ -113,6 +113,9 @@ export class MapEditorComponent implements OnInit {
   readonly creatingDraft = signal(false);
   readonly saving = signal(false);
   readonly publishing = signal(false);
+  readonly validating = signal(false);
+  readonly validatedRevision = signal<string | null>(null);
+  readonly validationNotice = signal<string | null>(null);
   readonly publicationReview = signal(false);
   readonly publicationFailure = signal<string | null>(null);
   readonly publishedVersion = signal<string | null>(null);
@@ -320,10 +323,13 @@ export class MapEditorComponent implements OnInit {
   readonly unconfirmedScale = computed(() => this.editor.plans().some(plan => plan.metersPerUnit === null || plan.metersPerUnit <= 0));
   readonly reachability = computed(() => destinationReachability(this.editor.graph()));
   readonly canSave = computed(() => !!this.draft() && !this.proposal() && this.editor.dirty()
-    && !this.editor.geometryError() && !this.saving() && !this.publishing() && !this.publishedVersion());
+    && !this.editor.geometryError() && !this.saving() && !this.validating() && !this.publishing() && !this.publishedVersion());
+  readonly canValidate = computed(() => !!this.draft() && !this.proposal() && !this.editor.dirty()
+    && !this.saving() && !this.publishing() && !this.validating() && !this.draftLoading()
+    && !this.publishedVersion() && !this.publicationNeedsReload());
   readonly canPublish = computed(() => !!this.draft() && !this.proposal() && !this.editor.dirty()
     && !this.saving() && !this.publishing() && !this.draftLoading() && !this.publishedVersion()
-    && !this.publicationNeedsReload()
+    && !this.publicationNeedsReload() && !this.validating() && this.validatedRevision() === this.draft()?.etag
     && this.graphErrorCount() === 0 && this.editor.plans().length > 0
     && this.editor.plans().every(plan => plan.metersPerUnit !== null && plan.metersPerUnit > 0));
   /** A site without any map can start its first draft from the plan selected for the current floor. */
@@ -427,13 +433,15 @@ export class MapEditorComponent implements OnInit {
   }
 
   selectSite(id: string | null, force = false): void {
-    if (this.publishing()) return;
+    if (this.publishing() || this.validating()) return;
     if (!force && id !== this.siteId() && !this.confirmDiscard()) return;
     const preferredFloorId = this.floorId() ?? this.initialFloorId;
     this.initialFloorId = null;
     this.clearAlertHighlight();
     this.siteId.set(id);
     this.publicationReview.set(false);
+    this.validatedRevision.set(null);
+    this.validationNotice.set(null);
     this.publicationFailure.set(null);
     this.publishedVersion.set(null);
     this.publicationNeedsReload.set(false);
@@ -464,7 +472,7 @@ export class MapEditorComponent implements OnInit {
   }
 
   selectFloor(id: string | null): void {
-    if (this.publishing()) return;
+    if (this.publishing() || this.validating()) return;
     this.clearAlertHighlight();
     this.floorId.set(id);
     this.editor.floorId.set(id);
@@ -476,7 +484,7 @@ export class MapEditorComponent implements OnInit {
   }
 
   selectVersion(id: string): void {
-    if (this.publishing()) return;
+    if (this.publishing() || this.validating()) return;
     this.versionId.set(id);
     this.resetPreview();
   }
@@ -490,6 +498,8 @@ export class MapEditorComponent implements OnInit {
         this.draft.set(snapshot);
         this.publicationNeedsReload.set(false);
         this.publicationReview.set(false);
+        this.validatedRevision.set(null);
+        this.validationNotice.set(null);
         this.publicationFailure.set(null);
         this.editor.load(snapshot?.graph ?? { nodes: [], connections: [], destinations: [] }, snapshot?.plans ?? []);
         if (this.floorId()) this.editor.floorId.set(this.floorId());
@@ -1148,6 +1158,8 @@ export class MapEditorComponent implements OnInit {
     const snapshot = this.draft();
     if (!snapshot || !this.canSave()) return;
     this.publicationReview.set(false);
+    this.validatedRevision.set(null);
+    this.validationNotice.set(null);
     this.saving.set(true);
     this.saveFailure.set(null);
     this.success.set(null);
@@ -1173,10 +1185,40 @@ export class MapEditorComponent implements OnInit {
   }
 
   reviewPublication(): void {
-    if (!this.canPublish()) return;
+    const snapshot = this.draft();
+    if (!snapshot || !this.canValidate()) return;
     this.publicationFailure.set(null);
+    this.validationNotice.set(null);
+    this.validatedRevision.set(null);
+    this.publicationReview.set(false);
     this.serverAlerts.set([]);
-    this.publicationReview.set(true);
+    this.validating.set(true);
+    this.draftApi.validate(snapshot).pipe(takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.validating.set(false))).subscribe({
+      next: result => {
+        if (this.draft() !== snapshot || this.editor.dirty()) return;
+        this.serverAlerts.set(fromServerIssues(result.issues));
+        if (result.valid) {
+          this.validatedRevision.set(snapshot.etag);
+          this.publicationReview.set(true);
+          this.validationNotice.set('Validación integral completada. El mapa sigue siendo un borrador; confirma para publicarlo.');
+        } else {
+          this.validationNotice.set(`La validación encontró ${result.issues.length} observación(es). Corrige los elementos indicados en Alertas y vuelve a validar.`);
+          this.tab.set('alerts');
+        }
+      },
+      error: (error: HttpErrorResponse) => {
+        const failure = classifySaveError(error);
+        this.serverAlerts.set(failure.issues);
+        this.publicationFailure.set(error.status === 412
+          ? 'El borrador cambió. Recarga la versión actual antes de volver a validarlo.'
+          : error.status === 0 ? 'No se pudo conectar con la API. El mapa sigue como borrador; vuelve a validar cuando tengas conexión.'
+          : error.status === 403 ? 'Tu cuenta no tiene permiso para validar este mapa.'
+          : error.status === 422 ? failure.message : 'No se pudo validar el mapa. Recarga el borrador y vuelve a intentarlo.');
+        if (failure.kind === 'invalid') this.tab.set('alerts');
+        if ([409, 412, 404].includes(error.status)) this.publicationNeedsReload.set(true);
+      }
+    });
   }
 
   publish(): void {
@@ -1201,6 +1243,9 @@ export class MapEditorComponent implements OnInit {
           : failure.kind === 'other' ? 'No se pudo publicar el mapa. Recarga el borrador antes de volver a intentarlo.'
           : failure.message);
         this.serverAlerts.set(failure.issues);
+        this.validatedRevision.set(null);
+        this.publicationReview.set(false);
+        this.validationNotice.set(null);
         if (failure.kind === 'invalid') this.tab.set('alerts');
         if ([0, 409, 412, 404].includes(error.status)) {
           this.publicationReview.set(false);

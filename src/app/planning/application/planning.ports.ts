@@ -52,6 +52,7 @@ export interface MapEditorPort {
   load(siteId: string): Observable<EditorSnapshot | null>;
   createFirstDraft(siteId: string, plans: { floorId: string; planVersionId: string }[]): Observable<EditorSnapshot>;
   save(snapshot: EditorSnapshot, graph: EditorGraph): Observable<EditorSnapshot>;
+  validate(snapshot: EditorSnapshot): Observable<import('./map-editor.contracts').MapPublicationValidation>;
   publish(snapshot: EditorSnapshot): Observable<PublishedMapVersion>;
 }
 export const MAP_EDITOR_PORT = new InjectionToken<MapEditorPort>('Planning map editor');

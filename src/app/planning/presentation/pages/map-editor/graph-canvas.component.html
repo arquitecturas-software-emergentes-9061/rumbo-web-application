@@ -39,6 +39,12 @@
         }
       </g>
     }
+    <g class="saved-obstacles" aria-label="Obstáculos del plano">
+      @for (obstacle of obstacles(); track obstacle.id) {
+        <path class="saved-obstacle" [class.window]="obstacle.kind === 'WINDOW'"
+          [attr.d]="polygonPath(obstacle.polygon)" fill-rule="evenodd"><title>Obstáculo: las rutas deben rodearlo</title></path>
+      }
+    </g>
     <g class="editable-geometry">
       @for (wall of walls(); track wall.id) {
         <line class="editable-wall" [class.selected]="isSelected('wall', wall.id)"
