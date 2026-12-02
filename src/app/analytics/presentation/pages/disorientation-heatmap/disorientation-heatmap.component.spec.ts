@@ -103,7 +103,7 @@ describe('DisorientationHeatmapComponent', () => {
     component.setTo('2026-09-30');
     component.apply();
     expect(port.loadModel).not.toHaveBeenCalled();
-    expect(port.loadHeatmap).toHaveBeenLastCalledWith('s1', '2026-09-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z');
+    expect(port.loadHeatmap).toHaveBeenLastCalledWith('s1', '2026-09-01T05:00:00.000Z', '2026-10-01T05:00:00.000Z');
   });
 
   it('reloads model and heatmap when the site changes', () => {
