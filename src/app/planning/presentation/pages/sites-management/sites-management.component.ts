@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ValidatorFn, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -27,6 +28,10 @@ export class SitesManagementComponent implements OnInit {
   readonly sites = signal<Site[]>([]);
   readonly selectedSiteId = signal<string | null>(null);
   readonly selectedSite = computed(() => this.sites().find(site => site.id === this.selectedSiteId()) ?? null);
+  readonly visitorVisible = signal<boolean | null>(null);
+  readonly updatingVisibility = signal(false);
+  readonly visibilityError = signal<string | null>(null);
+  readonly receptionQr = signal<string | null>(null);
   readonly floors = signal<Floor[]>([]);
   readonly loading = signal(true);
   readonly floorsLoading = signal(false);
@@ -57,6 +62,18 @@ export class SitesManagementComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.floorSelection.pipe(
+      switchMap(id => {
+        this.visitorVisible.set(null);
+        this.visibilityError.set(null);
+        this.receptionQr.set(null);
+        return id ? this.service.visitorVisibility(id).pipe(catchError(() => {
+          this.visibilityError.set('No se pudo consultar la visibilidad.');
+          return of(null);
+        })) : of(null);
+      }),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(data => this.visitorVisible.set(data?.visible ?? null));
     this.floorSelection.pipe(
       switchMap(id => {
         this.floorError.set(null);
@@ -100,6 +117,37 @@ export class SitesManagementComponent implements OnInit {
   selectSite(id: string | null): void {
     this.selectedSiteId.set(id);
     this.floorSelection.next(id);
+  }
+
+  toggleVisitorVisibility(siteId: string): void {
+    const current = this.visitorVisible();
+    if (current === null || this.updatingVisibility()) return;
+    this.updatingVisibility.set(true);
+    this.visibilityError.set(null);
+    this.service.setVisitorVisibility(siteId, !current).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.updatingVisibility.set(false))
+    ).subscribe({
+      next: data => {
+        if (siteId !== this.selectedSiteId()) return;
+        this.visitorVisible.set(data.visible);
+        if (!data.visible) this.receptionQr.set(null);
+      },
+      error: () => {
+        if (siteId === this.selectedSiteId()) {
+          this.visibilityError.set('No se pudo guardar la visibilidad. Inténtalo de nuevo.');
+        }
+      }
+    });
+  }
+
+  async showReceptionQr(siteId: string): Promise<void> {
+    try {
+      const image = await QRCode.toDataURL('rumbo://site/' + siteId, { width: 320, margin: 4 });
+      if (siteId === this.selectedSiteId() && this.visitorVisible()) this.receptionQr.set(image);
+    } catch {
+      if (siteId === this.selectedSiteId()) this.visibilityError.set('No se pudo generar el QR.');
+    }
   }
 
   openClinic(): void {
