@@ -34,7 +34,7 @@ describe('MapEditorComponent', () => {
   });
   const sites = { loadSites: () => of([site]), loadFloors: vi.fn() };
   const plans = { list: vi.fn(), interpret: vi.fn(), original: vi.fn() };
-  const drafts = { load: vi.fn(), save: vi.fn(), createFirstDraft: vi.fn(), publish: vi.fn() };
+  const drafts = { load: vi.fn(), save: vi.fn(), createFirstDraft: vi.fn(), createFromPublished: vi.fn(), publish: vi.fn() };
   const draft = (scale: number | null = 0.5, graph: DraftSnapshot['graph'] = { nodes: [], connections: [], destinations: [] }): DraftSnapshot => ({
     siteId: 'site', mapId: 'm', modelVersionId: 'v', etag: '"rev-1"', graph,
     plans: [{ floorId: 'floor', planVersionId: 'pv', widthUnits: 100, heightUnits: 60, metersPerUnit: scale }]
@@ -121,6 +121,20 @@ describe('MapEditorComponent', () => {
       walls: [], doors: []
     });
   }
+
+  it('after publishing, creating a draft copies the published version', () => {
+    drafts.load.mockReturnValue(of(null));
+    drafts.createFirstDraft.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { code: 'SITE_MAP_ALREADY_EXISTS' }
+    })));
+    drafts.createFromPublished.mockReturnValue(of(draft()));
+    create([svg]);
+    component.createDraft();
+    expect(drafts.createFromPublished).toHaveBeenCalledWith('site');
+    expect(component.draft()).not.toBeNull();
+    expect(component.success()).toContain('a partir del mapa publicado');
+    expect(component.error()).toBeNull();
+  });
 
   it('shows the uploaded plan under the canvas even when no model could be generated', async () => {
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:plan');
@@ -1006,9 +1020,10 @@ describe('MapEditorComponent', () => {
       expect(component.notice()).toContain('ya tenía un borrador');
     });
 
-    it('explains that a site with a published map needs a new version instead', () => {
+    it('explains the published map when its copy cannot be started either', () => {
       drafts.load.mockReturnValue(of(null));
       drafts.createFirstDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'SITE_MAP_ALREADY_EXISTS' } })));
+      drafts.createFromPublished.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'SITE_MAP_ALREADY_EXISTS' } })));
       create([svg]);
       component.createDraft();
       expect(component.draft()).toBeNull();

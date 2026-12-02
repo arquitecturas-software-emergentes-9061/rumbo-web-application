@@ -558,6 +558,36 @@ export class MapEditorComponent implements OnInit {
           this.loadDraft(siteId);
           return;
         }
+        if (error.error?.code === 'SITE_MAP_ALREADY_EXISTS') {
+          this.createFromPublished(siteId, floorId, afterCreated);
+          return;
+        }
+        this.error.set(describeCreateDraftError(error));
+      }
+    });
+  }
+
+  /** The site already has a published map: edit a new version that starts as a copy of it. */
+  private createFromPublished(siteId: string, floorId: string, afterCreated?: () => void): void {
+    this.creatingDraft.set(true);
+    this.draftApi.createFromPublished(siteId).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.creatingDraft.set(false))
+    ).subscribe({
+      next: snapshot => {
+        this.draft.set(snapshot);
+        this.editor.load(snapshot.graph, snapshot.plans);
+        this.editor.floorId.set(floorId);
+        this.success.set('Nueva versión creada a partir del mapa publicado. Los visitantes siguen viendo la versión publicada hasta que publiques esta.');
+        afterCreated?.();
+        if (!afterCreated) this.restoreBackdrop();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.error?.code === 'DRAFT_ALREADY_EXISTS') {
+          this.notice.set('La sede ya tenía un borrador: se cargó el existente.');
+          this.loadDraft(siteId);
+          return;
+        }
         this.error.set(describeCreateDraftError(error));
       }
     });
