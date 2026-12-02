@@ -10,6 +10,7 @@ export interface DraftGraph extends EditorGraph {
   status: 'DRAFT';
   walls: MapWall[];
   doors: MapDoor[];
+  obstacles?: import('../domain/model/map-graph.types').MapObstacle[];
 }
 
 export interface DraftSnapshot {

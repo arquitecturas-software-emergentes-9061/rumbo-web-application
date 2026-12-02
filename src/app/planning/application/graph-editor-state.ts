@@ -1,3 +1,4 @@
+import { proposalObstacles } from '../domain/model/obstacle-traversal';
 import { computed, signal } from '@angular/core';
 import { GraphConnection, GraphNode, MapWall, MapDoor } from '../domain/model/map-graph.types';
 import { validWall, validDoor, crossingError, proposalGeometry } from '../domain/model/map-geometry';
@@ -68,6 +69,7 @@ export class GraphEditorState {
     const node = this.selectedNode();
     return node ? nodeRemovalImpact(this.graph(), node.id) : null;
   });
+  readonly floorObstacles = computed(() => (this.graph().obstacles ?? []).filter(item => item.floorId === this.floorId()));
   readonly floorWalls = computed(() => (this.graph().walls ?? []).filter(wall => wall.floorId === this.floorId()));
   readonly floorDoors = computed(() => (this.graph().doors ?? []).filter(door => this.floorWalls().some(wall => wall.id === door.wallId)));
   readonly selectedWall = computed(() => this.selection()?.kind === 'wall'
@@ -226,7 +228,7 @@ export class GraphEditorState {
     this.reconnecting.set(null);
   }
 
-  applyGenerated(proposal: ModelProposal, editedGeometry?: Pick<EditorGraph, 'walls' | 'doors'>,
+  applyGenerated(proposal: ModelProposal, editedGeometry?: Pick<EditorGraph, 'walls' | 'doors' | 'obstacles'>,
                  assignments?: ProposalAssignments): boolean {
     const plan = this.plan();
     if (!plan || plan.metersPerUnit === null) return false;
@@ -256,7 +258,11 @@ export class GraphEditorState {
           && Math.abs(item.from - door.from) < 1e-3 && Math.abs(item.to - door.to) < 1e-3)) geometry.doors.push(door);
       }
     }
-    this.commit({ ...generated, walls: geometry.walls, doors: geometry.doors });
+    const obstacles = editedGeometry?.obstacles
+      ? [...(this.graph().obstacles ?? []).filter(item => item.floorId !== plan.floorId),
+          ...editedGeometry.obstacles.filter(item => item.floorId === plan.floorId)]
+      : proposalObstacles(proposal, plan, this.graph().obstacles ?? [], this.newId);
+    this.commit({ ...generated, walls: geometry.walls, doors: geometry.doors, obstacles });
     this.selection.set(null);
     return true;
   }

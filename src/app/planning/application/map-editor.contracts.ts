@@ -1,4 +1,5 @@
 import { EditorGraph, PlanBounds } from '../domain/model/map-graph.types';
+import { ServerIssue } from '../domain/model/graph-validation';
 import { GraphAlert } from '../domain/model/graph-validation';
 
 export interface DraftSnapshot {
@@ -8,6 +9,11 @@ export interface DraftSnapshot {
   etag: string;
   plans: PlanBounds[];
   graph: EditorGraph;
+}
+
+export interface MapPublicationValidation {
+  siteId: string; mapId: string; modelVersionId: string;
+  editRevision: number; valid: boolean; issues: ServerIssue[];
 }
 
 export interface PublishedMapVersion {

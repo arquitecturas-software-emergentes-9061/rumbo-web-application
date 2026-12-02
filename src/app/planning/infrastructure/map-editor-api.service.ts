@@ -2,8 +2,8 @@ import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/htt
 import { Injectable, inject } from '@angular/core';
 import { catchError, map, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { GraphConnection, GraphNode, Destination, EditorGraph, PlanBounds, MapWall, MapDoor } from '../domain/model/map-graph.types';
-import { DraftSnapshot, PublishedMapVersion } from '../application/map-editor.contracts';
+import { GraphConnection, GraphNode, Destination, EditorGraph, PlanBounds, MapWall, MapDoor, MapObstacle } from '../domain/model/map-graph.types';
+import { DraftSnapshot, PublishedMapVersion, MapPublicationValidation } from '../application/map-editor.contracts';
 import { MapEditorPort } from '../application/planning.ports';
 export type { DraftSnapshot } from '../application/map-editor.contracts';
 
@@ -18,6 +18,7 @@ interface DraftResponse {
   destinations: Destination[];
   walls?: MapWall[];
   doors?: MapDoor[];
+  obstacles?: MapObstacle[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -52,6 +53,7 @@ export class MapEditorApiService implements MapEditorPort {
     const url = `${this.mapsUrl(snapshot.siteId)}/${encodeURIComponent(snapshot.mapId)}/versions/${encodeURIComponent(snapshot.modelVersionId)}/graph`;
     const body = {
       nodes: graph.nodes, connections: graph.connections, walls: graph.walls ?? [], doors: graph.doors ?? [],
+      obstacles: graph.obstacles ?? [],
       destinations: graph.destinations.map(({ id, nodeId, type, name, specialty }) => ({ id, nodeId, type, name, specialty }))
     };
     return this.http.put<DraftResponse>(url, body, { headers: { 'If-Match': snapshot.etag }, observe: 'response' })
@@ -60,6 +62,20 @@ export class MapEditorApiService implements MapEditorPort {
 
   private mapsUrl(siteId: string) {
     return `${environment.apiUrl}/sites/${encodeURIComponent(siteId)}/maps`;
+  }
+
+  validate(snapshot: DraftSnapshot) {
+    const url = `${this.mapsUrl(snapshot.siteId)}/${encodeURIComponent(snapshot.mapId)}/versions/${encodeURIComponent(snapshot.modelVersionId)}/validation`;
+    return this.http.get<MapPublicationValidation>(url, { headers: { 'If-Match': snapshot.etag }, observe: 'response' }).pipe(map(response => {
+      const result = response.body;
+      if (!result || response.headers.get('ETag') !== snapshot.etag
+          || result.siteId !== snapshot.siteId || result.mapId !== snapshot.mapId
+          || result.modelVersionId !== snapshot.modelVersionId || !Number.isSafeInteger(result.editRevision)
+          || `"rev-${result.editRevision}"` !== snapshot.etag || typeof result.valid !== 'boolean'
+          || !Array.isArray(result.issues) || result.valid !== (result.issues.length === 0))
+        throw new Error('Incomplete validation response');
+      return result;
+    }));
   }
 
   publish(snapshot: DraftSnapshot) {
@@ -82,7 +98,7 @@ export class MapEditorApiService implements MapEditorPort {
       siteId: body.siteId, mapId: body.mapId, modelVersionId: body.modelVersionId, etag,
       plans: (body.plans ?? []).map(plan => ({ ...plan, metersPerUnit: plan.metersPerUnit ?? null })),
       graph: { nodes: body.nodes, connections: body.connections, destinations: body.destinations,
-        walls: body.walls ?? [], doors: body.doors ?? [] }
+        walls: body.walls ?? [], doors: body.doors ?? [], obstacles: body.obstacles ?? [] }
     };
   }
 }

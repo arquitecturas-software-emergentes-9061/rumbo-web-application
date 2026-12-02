@@ -1,3 +1,5 @@
+import { PlanPolygon } from './plan-interpretation';
+
 /** Planning's editable map graph. IDs remain stable while an element is edited. */
 export type NodeType = 'INTERSECTION' | 'ACCESS' | 'DESTINATION' | 'VERTICAL_LINK' | 'REFERENCE';
 export type ConnectionType = 'CORRIDOR' | 'DOORWAY' | 'STAIRS' | 'RAMP' | 'ELEVATOR';
@@ -50,10 +52,16 @@ export interface MapDoor {
   id: string; wallId: string; from: number; to: number;
 }
 
+export interface MapObstacle {
+  id: string; floorId: string; planVersionId: string;
+  kind: 'OBSTACLE' | 'WINDOW'; polygon: PlanPolygon;
+}
+
 export interface EditorGraph {
   nodes: GraphNode[];
   connections: GraphConnection[];
   destinations: Destination[];
   walls?: MapWall[];
   doors?: MapDoor[];
+  obstacles?: MapObstacle[];
 }
