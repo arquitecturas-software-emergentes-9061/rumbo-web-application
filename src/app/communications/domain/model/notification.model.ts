@@ -23,7 +23,7 @@ export interface NotificationPage {
 }
 
 /** Consulta del centro; `page` empieza en cero, como en la API. */
-export interface NotificationQuery { unreadOnly: boolean; page: number; size?: number; type?: string; siteId?: string; priority?: string }
+export interface NotificationQuery { unreadOnly: boolean; page: number; size?: number; types?: readonly string[]; siteId?: string; priority?: string }
 
 /** Una lectura no se deshace: una respuesta anterior a marcarla no puede devolverla a «No leída». */
 export const keepRead = (current: Notification | null, incoming: Notification): Notification =>
@@ -47,7 +47,9 @@ const TYPE_LABELS = new Map([
   ['PASSWORD_CHANGED', 'Seguridad'],
   ['SUBSCRIPTION_ACTIVATED', 'Suscripción'],
   ['INCIDENT_REPORTED', 'Incidencia'],
-  ['MAP_PUBLISHED', 'Mapas']
+  ['MAP_PUBLISHED', 'Mapas'],
+  ['BEACON_DEACTIVATED', 'Balizas'],
+  ['SIGNAL_SURVEYS_INVALIDATED', 'Balizas']
 ]);
 
 /** Un tipo que la web aún no conoce se muestra con una etiqueta genérica. */

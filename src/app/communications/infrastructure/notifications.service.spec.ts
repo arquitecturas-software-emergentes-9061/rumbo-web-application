@@ -27,12 +27,27 @@ describe('Notifications HTTP contract', () => {
   });
 
   it('narrows the list by type and size', () => {
-    service.list({ unreadOnly: false, page: 0, size: 5, type: 'MAP_PUBLISHED' }).subscribe();
+    service.list({ unreadOnly: false, page: 0, size: 5, types: ['MAP_PUBLISHED'] }).subscribe();
     const call = http.expectOne(request => request.url === base);
     expect(call.request.params.keys().sort()).toEqual(['page', 'size', 'type', 'unread']);
     expect(call.request.params.get('type')).toBe('MAP_PUBLISHED');
     expect(call.request.params.get('size')).toBe('5');
     call.flush({ items: [], page: 0, size: 5, total: 0, unread: 0 });
+  });
+
+  it('asks for several types at once by repeating the type', () => {
+    service.list({ unreadOnly: false, page: 0, types: ['BEACON_DEACTIVATED', 'SIGNAL_SURVEYS_INVALIDATED'] }).subscribe();
+    const call = http.expectOne(request => request.url === base);
+    expect(call.request.params.getAll('type')).toEqual(['BEACON_DEACTIVATED', 'SIGNAL_SURVEYS_INVALIDATED']);
+    expect(call.request.urlWithParams).toContain('type=BEACON_DEACTIVATED&type=SIGNAL_SURVEYS_INVALIDATED');
+    call.flush({ items: [], page: 0, size: 20, total: 0, unread: 0 });
+  });
+
+  it('sends no type when the list is empty', () => {
+    service.list({ unreadOnly: false, page: 0, types: [] }).subscribe();
+    const call = http.expectOne(request => request.url === base);
+    expect(call.request.params.has('type')).toBe(false);
+    call.flush({ items: [], page: 0, size: 20, total: 0, unread: 0 });
   });
 
   it('narrows the list by site and priority', () => {

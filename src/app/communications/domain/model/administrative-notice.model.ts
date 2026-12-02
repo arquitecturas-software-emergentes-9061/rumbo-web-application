@@ -1,12 +1,12 @@
 /** Sede de la persona administradora, para nombrar y filtrar sus avisos. */
 export interface NoticeSite { id: string; name: string }
 
-/** Clase de aviso administrativo. La API consulta un solo tipo a la vez, así que cada clase es una consulta. */
+/** Clase de aviso administrativo. Cada clase es una consulta a la API, que puede pedir varios tipos a la vez. */
 export interface NoticeKind {
   /** Valor visible en la URL. */
   slug: string;
-  /** Tipo de notificación de la API. */
-  type: string;
+  /** Tipos de notificación de la API que reúne la clase. */
+  types: readonly string[];
   title: string;
   empty: string;
   /** Los avisos de suscripción son de toda la clínica y no tienen sede. */
@@ -15,9 +15,14 @@ export interface NoticeKind {
 
 /** Los avisos de la cuenta personal (bienvenida, bloqueo, contraseña) no son administrativos. */
 export const NOTICE_KINDS: readonly NoticeKind[] = [
-  { slug: 'suscripcion', type: 'SUBSCRIPTION_ACTIVATED', title: 'Suscripción', empty: 'Aún no hay avisos de suscripción.', hasSite: false },
-  { slug: 'mapas', type: 'MAP_PUBLISHED', title: 'Mapas', empty: 'Aún no hay cambios de mapas.', hasSite: true },
-  { slug: 'incidencias', type: 'INCIDENT_REPORTED', title: 'Incidencias', empty: 'Aún no hay incidencias reportadas.', hasSite: true }
+  { slug: 'suscripcion', types: ['SUBSCRIPTION_ACTIVATED'], title: 'Suscripción', empty: 'Aún no hay avisos de suscripción.', hasSite: false },
+  { slug: 'mapas', types: ['MAP_PUBLISHED'], title: 'Mapas', empty: 'Aún no hay cambios de mapas.', hasSite: true },
+  { slug: 'incidencias', types: ['INCIDENT_REPORTED'], title: 'Incidencias', empty: 'Aún no hay incidencias reportadas.', hasSite: true },
+  // Bajas de balizas y mediciones de señal que dejaron de valer. No hay avisos de batería ni de señal: la API no recibe telemetría.
+  {
+    slug: 'balizas', types: ['BEACON_DEACTIVATED', 'SIGNAL_SURVEYS_INVALIDATED'], title: 'Balizas',
+    empty: 'Aún no hay avisos de balizas.', hasSite: true
+  }
 ];
 
 export interface NoticePriority { slug: string; value: string; label: string }

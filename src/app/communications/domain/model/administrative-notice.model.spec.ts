@@ -1,13 +1,21 @@
 import { NOTICE_KINDS, ownSiteId, parseKind, parsePriority, siteName } from './administrative-notice.model';
 
 describe('Administrative notice model', () => {
-  it('covers subscription, maps and incidents but no personal account notice', () => {
-    expect(NOTICE_KINDS.map(kind => kind.type)).toEqual(['SUBSCRIPTION_ACTIVATED', 'MAP_PUBLISHED', 'INCIDENT_REPORTED']);
+  it('covers subscription, maps, incidents and beacons but no personal account notice', () => {
+    expect(NOTICE_KINDS.map(kind => kind.types))
+      .toEqual([['SUBSCRIPTION_ACTIVATED'], ['MAP_PUBLISHED'], ['INCIDENT_REPORTED'], ['BEACON_DEACTIVATED', 'SIGNAL_SURVEYS_INVALIDATED']]);
   });
 
-  it.each([['mapas', 'MAP_PUBLISHED'], ['MAP_PUBLISHED', undefined], ['', undefined], [null, undefined]])(
-    'reads the URL type %s as %s', (value, type) => {
-      expect(parseKind(value)?.type).toBe(type);
+  it('groups the beacon notices of a site, which have no battery or signal type', () => {
+    const beacons = parseKind('balizas');
+    expect(beacons?.title).toBe('Balizas');
+    expect(beacons?.hasSite).toBe(true);
+    expect(beacons?.empty).toBe('Aún no hay avisos de balizas.');
+  });
+
+  it.each([['mapas', ['MAP_PUBLISHED']], ['balizas', ['BEACON_DEACTIVATED', 'SIGNAL_SURVEYS_INVALIDATED']], ['MAP_PUBLISHED', undefined], ['', undefined], [null, undefined]])(
+    'reads the URL type %s as %s', (value, types) => {
+      expect(parseKind(value)?.types).toEqual(types);
     });
 
   it.each([['alta', 'HIGH'], ['normal', 'NORMAL'], ['HIGH', undefined], [null, undefined]])(
