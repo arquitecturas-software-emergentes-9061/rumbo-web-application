@@ -236,7 +236,7 @@ describe('draft API contract', () => {
     api.save(snapshot, snapshot.graph).subscribe(next => expect(next.etag).toBe('"rev-4"'));
     const call = http.expectOne({ method: 'PUT', url: base + '/m1/versions/v1/graph' });
     expect(call.request.headers.get('If-Match')).toBe('"rev-3"');
-    expect(Object.keys(call.request.body)).toEqual(['nodes', 'connections', 'walls', 'doors', 'destinations']);
+    expect(Object.keys(call.request.body)).toEqual(['nodes', 'connections', 'walls', 'doors', 'obstacles', 'destinations']);
     call.flush(body, { headers: { ETag: '"rev-4"' } });
   });
 

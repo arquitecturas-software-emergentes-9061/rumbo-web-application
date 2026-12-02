@@ -1,0 +1,13 @@
+.profile-panel { max-width: 38rem; padding: clamp(16px, 4vw, 24px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--panel-radius); }
+h2 { margin: 0 0 20px; font-size: 1.125rem; }
+form { display: grid; gap: 8px; }
+label { font-weight: 600; }
+label span { color: var(--muted); font-size: .875rem; font-weight: 400; }
+input { min-width: 0; width: 100%; min-height: 44px; margin-bottom: 8px; padding: 8px 10px; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--control-line); border-radius: var(--control-radius); }
+button { min-height: 44px; justify-self: start; padding: 8px 14px; font: inherit; font-weight: 600; border: 1px solid var(--control-line); border-radius: var(--control-radius); cursor: pointer; }
+.primary-action { color: white; border-color: var(--primary); background: var(--primary); }
+.primary-action:disabled { opacity: .65; cursor: default; }
+.outline { color: var(--ink); background: var(--panel); }
+.error, .success { margin: 0 0 12px; font-size: .9rem; }
+.error { color: var(--error); }
+.success { color: var(--success); }

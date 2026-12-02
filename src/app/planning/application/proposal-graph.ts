@@ -1,3 +1,4 @@
+import { proposalObstacles } from '../domain/model/obstacle-traversal';
 import { distanceMeters, nodeTypeFor, randomId } from '../domain/model/graph-model';
 import { crossingConflictDetails, doorSegment, proposalGeometry } from '../domain/model/map-geometry';
 import { ConnectionType, EditorGraph, PlanBounds } from '../domain/model/map-graph.types';
@@ -31,7 +32,8 @@ export function proposalGraphResult(proposal: ModelProposal, plan: PlanBounds, e
     id: `preview-${node.id}`, nodeId: node.id, type: 'SERVICE', name: zones.get(node.id)?.name ?? node.id, specialty: null
   }));
   const base: EditorGraph = { nodes, connections: [], destinations,
-    walls: existing?.walls, doors: existing?.doors };
+    walls: existing?.walls, doors: existing?.doors,
+    obstacles: proposalObstacles(proposal, plan, existing?.obstacles ?? [], randomId) };
   const geometry = proposalGeometry(proposal, plan, base, randomId);
   const graph: EditorGraph = { ...base, walls: geometry.walls, doors: geometry.doors };
   const warnings = geometry.issues.map(issue => issue.message);
