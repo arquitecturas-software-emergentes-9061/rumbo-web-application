@@ -38,11 +38,11 @@ describe('ProfileComponent', () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
-  function openProfile() {
+  function openProfile(imageUrl: string | null = null) {
     const fixture = TestBed.createComponent(ProfileComponent);
     const http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
-    http.expectOne({ method: 'GET', url }).flush({ fullName: 'Ana Ruiz', phoneNumber: null });
+    http.expectOne({ method: 'GET', url }).flush({ fullName: 'Ana Ruiz', phoneNumber: null, imageUrl });
     http.expectOne({ method: 'GET', url: accountUrl }).flush({ email: 'ana@example.test', role: 'CLINIC_ADMIN' });
     http.expectOne({ method: 'GET', url: accountUrl + '/sessions' }).flush([session]);
     fixture.detectChanges();
@@ -82,6 +82,20 @@ describe('ProfileComponent', () => {
     expect(fixture.componentInstance.error()).toContain('No pudimos guardar');
   });
 
+  it('shows the saved photo in the account shortcut and falls back if the image fails', () => {
+    const imageUrl = 'https://example.test/saved.png';
+    const { fixture } = openProfile(imageUrl);
+    const avatar: HTMLAnchorElement = fixture.nativeElement.querySelector('.avatar-link');
+    expect(avatar.getAttribute('href')).toBe('/profile');
+    const image = avatar.querySelector('img')!;
+    expect(image.src).toBe(imageUrl);
+
+    image.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(avatar.querySelector('img')).toBeNull();
+    expect(avatar.querySelector('svg')).not.toBeNull();
+  });
+
   it('uploads and removes a profile photo while keeping edits to personal data', () => {
     const { fixture, http } = openProfile();
     const profile = fixture.componentInstance;
@@ -96,9 +110,12 @@ describe('ProfileComponent', () => {
     upload.flush({ imageUrl: 'https://example.test/perfil.png' });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('img[alt="Foto de perfil"]').src).toBe('https://example.test/perfil.png');
+    expect(fixture.nativeElement.querySelector('.avatar-link img').src).toBe('https://example.test/perfil.png');
 
     profile.removePhoto();
     http.expectOne({ method: 'DELETE', url: url + '/image' }).flush({ imageUrl: null });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.avatar-link img')).toBeNull();
     expect(profile.imageUrl()).toBeNull();
     expect(profile.form.controls.fullName.value).toBe('Ana Torres');
   });
