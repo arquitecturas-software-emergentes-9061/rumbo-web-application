@@ -154,6 +154,23 @@
               <strong>{{ site.name }}</strong>
             </p>
             <p>{{ site.address ?? 'Sin dirección registrada' }}</p>
+            @if (visitorVisible() !== null) {
+              <h3>Acceso en Rumbo</h3>
+              <p>{{ visitorVisible() ? 'Visible para visitantes cuando hay un mapa publicado.' : 'Oculta en el catálogo de visitantes.' }}</p>
+              <button type="button" class="outline" [disabled]="updatingVisibility()" (click)="toggleVisitorVisibility(site.id)">
+                {{ visitorVisible() ? 'Ocultar a visitantes' : 'Mostrar a visitantes' }}
+              </button>
+              @if (visitorVisible()) {
+                <button type="button" class="outline" (click)="showReceptionQr(site.id)">Generar QR de recepción</button>
+                @if (receptionQr(); as qr) {
+                  <p><img [src]="qr" width="160" height="160" [alt]="'QR de recepción para ' + site.name"></p>
+                  <a [href]="qr" download="rumbo-qr-recepcion.png">Descargar QR</a>
+                }
+              }
+            }
+            @if (visibilityError(); as error) {
+              <p class="alert" role="alert">{{ error }}</p>
+            }
           </section>
         } @else {
           <section class="card">

@@ -10,6 +10,8 @@ import { DraftSnapshot as EditorSnapshot, PublishedMapVersion } from './map-edit
 /** Application-facing operations. HTTP details and endpoint paths belong to infrastructure. */
 export interface SitesPort {
   loadSites(): Observable<Site[]>;
+  visitorVisibility(siteId: string): Observable<{ visible: boolean }>;
+  setVisitorVisibility(siteId: string, visible: boolean): Observable<{ visible: boolean }>;
   createSite(request: CreateSiteRequest): Observable<Site>;
   updateSite(siteId: string, request: CreateSiteRequest): Observable<Site>;
   loadFloors(siteId: string): Observable<Floor[]>;
@@ -51,6 +53,8 @@ export const DRAFT_GRAPH_PORT = new InjectionToken<DraftGraphPort>('Planning dra
 export interface MapEditorPort {
   load(siteId: string): Observable<EditorSnapshot | null>;
   createFirstDraft(siteId: string, plans: { floorId: string; planVersionId: string }[]): Observable<EditorSnapshot>;
+  /** Starts a new draft as an editable copy of the site's current published map. */
+  createFromPublished(siteId: string): Observable<EditorSnapshot>;
   save(snapshot: EditorSnapshot, graph: EditorGraph): Observable<EditorSnapshot>;
   validate(snapshot: EditorSnapshot): Observable<import('./map-editor.contracts').MapPublicationValidation>;
   publish(snapshot: EditorSnapshot): Observable<PublishedMapVersion>;

@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { catchError, map, of, throwError } from 'rxjs';
+import { catchError, map, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { GraphConnection, GraphNode, Destination, EditorGraph, PlanBounds, MapWall, MapDoor, MapObstacle } from '../domain/model/map-graph.types';
 import { DraftSnapshot, PublishedMapVersion, MapPublicationValidation } from '../application/map-editor.contracts';
@@ -37,6 +37,16 @@ export class MapEditorApiService implements MapEditorPort {
   createFirstDraft(siteId: string, plans: { floorId: string; planVersionId: string }[]) {
     return this.http.post<DraftResponse>(`${this.mapsUrl(siteId)}/draft`, { plans }, { observe: 'response' })
       .pipe(map(response => this.snapshot(response)));
+  }
+
+  /** Copies the current published version into a new draft; the published map stays visible to visitors. */
+  createFromPublished(siteId: string) {
+    const published = `${environment.apiUrl}/sites/${encodeURIComponent(siteId)}/published-map`;
+    return this.http.get<{ mapId: string; modelVersionId: string }>(published).pipe(
+      switchMap(({ mapId, modelVersionId }) => this.http.post<DraftResponse>(
+        `${this.mapsUrl(siteId)}/${encodeURIComponent(mapId)}/versions`, { sourceVersionId: modelVersionId },
+        { observe: 'response' })),
+      map(response => this.snapshot(response)));
   }
 
   save(snapshot: DraftSnapshot, graph: EditorGraph) {

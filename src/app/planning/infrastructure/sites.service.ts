@@ -15,6 +15,18 @@ export class SitesService implements SitesPort {
     return this.http.get<Site[]>(this.sitesUrl);
   }
 
+  visitorVisibility(siteId: string) {
+    return this.http.get<{ visible: boolean }>(this.visibilityUrl(siteId));
+  }
+
+  setVisitorVisibility(siteId: string, visible: boolean) {
+    return this.http.put<{ visible: boolean }>(this.visibilityUrl(siteId), { visible });
+  }
+
+  private visibilityUrl(siteId: string): string {
+    return this.sitesUrl + '/' + encodeURIComponent(siteId) + '/visitor-visibility';
+  }
+
   createSite(request: CreateSiteRequest) {
     return this.http.post<Site>(this.sitesUrl, request);
   }

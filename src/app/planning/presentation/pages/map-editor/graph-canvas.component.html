@@ -6,6 +6,10 @@
     [class.tool-node]="tool() === 'node'" [class.tool-edge]="tool() === 'edge' || tool() === 'reconnect'"
     (click)="canvasClicked($event)" (pointermove)="pointerMoved($event)">
     <rect class="plan-area" [class.highlighted]="highlightedPlan()" x="0" y="0" [attr.width]="bounds.widthUnits" [attr.height]="bounds.heightUnits" />
+    @if (planImage(); as image) {
+      <image class="plan-image" [attr.href]="image" x="0" y="0" [attr.width]="bounds.widthUnits" [attr.height]="bounds.heightUnits"
+        preserveAspectRatio="none" aria-hidden="true" />
+    }
     @if (backdrop(); as context) {
       <g class="backdrop" [class.interactive]="interactiveZones()" [attr.aria-hidden]="interactiveZones() ? null : 'true'">
         @for (zone of context.zones; track zone.id) {

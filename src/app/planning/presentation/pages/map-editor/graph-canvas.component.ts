@@ -34,6 +34,8 @@ export class GraphCanvasComponent {
   readonly obstacles = input<MapObstacle[]>([]);
   /** Rooms and walls of the last applied model, drawn read-only behind the graph for context. */
   readonly backdrop = input<ModelProposal | null>(null);
+  /** Object URL of the uploaded plan, drawn faded under everything so the admin can trace over it. */
+  readonly planImage = input<string | null>(null);
   readonly interactiveZones = input(false);
   readonly showSourceGeometry = input(true);
   readonly selectedZoneId = input<string | null>(null);

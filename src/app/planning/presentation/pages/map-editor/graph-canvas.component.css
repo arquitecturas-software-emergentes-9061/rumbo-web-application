@@ -10,6 +10,7 @@
 .canvas.tool-edge .node { cursor: pointer; }
 .plan-area { fill: #f1f6f9; stroke: var(--control-line); stroke-width: .5; vector-effect: non-scaling-stroke; }
 .plan-area.highlighted { stroke: #d17513; stroke-width: 3; }
+.plan-image { opacity: .45; pointer-events: none; }
 .edge { stroke: #5a7b94; pointer-events: none; }
 .edge.one-way { stroke-dasharray: 6 3; }
 .edge.selected { stroke: var(--primary); }

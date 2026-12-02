@@ -192,7 +192,7 @@
         } @else if (!draft()) {
           <div class="empty">
             <p><strong>Esta sede aún no tiene un borrador de mapa.</strong></p>
-            <p>Créalo a partir del plano seleccionado para poder editar el mapa y guardarlo. También puedes generar el modelo y aplicarlo: el borrador se crea al aplicarlo.</p>
+            <p>Créalo a partir del plano seleccionado para poder editar el mapa y guardarlo. También puedes generar el modelo y aplicarlo: el borrador se crea al aplicarlo. Si la sede ya tiene un mapa publicado, el borrador empieza como una copia de esa versión.</p>
             <button type="button" class="primary" [disabled]="!canCreateDraft()" (click)="createDraft()">
               {{ creatingDraft() ? 'Creando borrador…' : 'Crear borrador' }}
             </button>
@@ -211,7 +211,7 @@
             [verticalConnections]="activeEditor().floorVerticalConnections()"
             [walls]="activeEditor().floorWalls()" [obstacles]="activeEditor().floorObstacles()" [doors]="activeEditor().floorDoors()"
             [destinations]="activeEditor().graph().destinations" [plan]="activeEditor().plan()" [tool]="activeEditor().tool()"
-            [selection]="activeEditor().selection()" [pendingFrom]="activeEditor().pendingFrom()" [backdrop]="backdrop()"
+            [selection]="activeEditor().selection()" [pendingFrom]="activeEditor().pendingFrom()" [backdrop]="backdrop()" [planImage]="planImage()"
             [showSourceGeometry]="false"
             [highlightedPoint]="highlightedPoint()" [highlightedPlan]="highlightedPlan()"
             [highlightedWallCandidate]="highlightedWallCandidate()" [highlightedDoorCandidate]="highlightedDoorCandidate()"

@@ -90,6 +90,13 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'analytics',
+    pathMatch: 'full',
+    loadComponent: () => import('./analytics/presentation/pages/navigation-dashboard/navigation-dashboard.component')
+      .then(module => module.NavigationDashboardComponent),
+    canActivate: [authGuard]
+  },
+  {
     path: 'analytics/heatmap',
     loadComponent: () => import('./analytics/presentation/pages/disorientation-heatmap/disorientation-heatmap.component')
       .then(module => module.DisorientationHeatmapComponent),
