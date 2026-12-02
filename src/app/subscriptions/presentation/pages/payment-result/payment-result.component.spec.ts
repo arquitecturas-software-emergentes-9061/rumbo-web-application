@@ -144,11 +144,21 @@ describe('PaymentResultComponent', () => {
     vi.advanceTimersByTime(10000); http.expectNone(url);
     expect(element.querySelector('.success')).not.toBeNull();
   });
-  it('stops after five attempts and allows another round', () => {
+  it('can refresh the same pending order before the timer fires', () => {
     start(); respond('PENDING');
-    for (let i = 1; i < 5; i++) { vi.advanceTimersByTime(2000); respond('PENDING'); }
+    const refresh = Array.from(element.querySelectorAll<HTMLButtonElement>('button'))
+      .find(item => item.textContent?.trim() === 'Consultar ahora')!;
+    refresh.click();
+    respond('PAID'); activate();
+    vi.advanceTimersByTime(10000);
+    http.expectNone(url);
+    expect(element.querySelector('.success')).not.toBeNull();
+  });
+  it('checks for thirty seconds before offering another round', () => {
+    start(); respond('PENDING');
+    for (let i = 1; i < 16; i++) { vi.advanceTimersByTime(2000); respond('PENDING'); }
     vi.advanceTimersByTime(10000); http.expectNone(url);
-    expect(element.textContent).toContain('Tu pago aún se está confirmando. Revisa el estado más tarde.');
+    expect(element.textContent).toContain('La confirmación del pago sigue pendiente. Puedes consultar esta misma orden de nuevo.');
     const button = Array.from(element.querySelectorAll<HTMLButtonElement>('button')).find(item => item.textContent?.trim() === 'Volver a consultar')!;
     expect(button.textContent).toBe('Volver a consultar');
     button.click(); respond('PAID'); activate();

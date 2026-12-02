@@ -49,15 +49,16 @@ describe('PlansComponent', () => {
   const link = (text: string) => Array.from(element.querySelectorAll('a')).find(item => item.textContent?.trim() === text);
   const button = (text: string) => Array.from(element.querySelectorAll('button')).find(item => item.textContent?.trim() === text);
 
-  it('disables the active plan and permits a downgrade at the quota boundary', () => {
+  it('shows the current plan once and permits a downgrade at the quota boundary', () => {
     load();
-    expect(button('Plan actual')?.disabled).toBe(true);
+    expect(element.querySelectorAll('app-subscription-summary h3')).toHaveLength(1);
+    expect(element.querySelector('#plan-PROFESSIONAL')).toBeNull();
     expect(link('Cambiar a Básico')?.getAttribute('href')).toBe('/subscriptions/checkout?plan=BASIC');
     expect(element.textContent).not.toContain('Tu consumo supera');
   });
   it('offers renewal for the expired plan', () => {
     load('PROFESSIONAL', 'EXPIRED');
-    expect(link('Renovar plan Profesional')?.getAttribute('href')).toBe('/subscriptions/checkout?plan=PROFESSIONAL');
+    expect(link('Renovar ahora')?.getAttribute('href')).toBe('/subscriptions/checkout?plan=PROFESSIONAL');
   });
   it('offers an upgrade', () => {
     load('BASIC');
@@ -77,16 +78,16 @@ describe('PlansComponent', () => {
   });
   it('renders catalog prices, limits, unlimited text and sales contact', () => {
     load();
-    expect(Array.from(element.querySelectorAll('.price')).map(item => item.textContent))
-      .toEqual(['S/ 39.90', 'S/ 49.99', 'S/ 59.99']);
-    for (const text of ['LÍMITES DEL PLAN', '1 sede · 3 pisos · 15 balizas',
-      '3 sedes · 10 pisos · 50 balizas', 'Sedes, pisos y balizas ilimitados', 'Contactar a ventas']) {
+    expect(Array.from(element.querySelectorAll('.plans-grid .price')).map(item => item.textContent))
+      .toEqual(['S/ 39.90', 'S/ 59.99']);
+    for (const text of ['Límites del plan', '1 sede · 3 pisos · 15 balizas',
+      'Sedes, pisos y balizas ilimitados', 'Contactar a ventas']) {
       expect(element.textContent).toContain(text);
     }
     expect(element.querySelector('.contact-sales')?.textContent).toBe('Contactar a ventas');
   });
   it('renders returned quotas with singular, plural and mixed unlimited values', () => {
-    load('BASIC', 'ACTIVE', undefined, [
+    load('ENTERPRISE', 'ACTIVE', undefined, [
       { ...plans[0], quota: { sites: 2, floors: 1, beacons: 1 }, price: { amount: 72, currency: 'USD' } },
       { ...plans[1], quota: { sites: null, floors: 0, beacons: null } }, plans[2]
     ]);
