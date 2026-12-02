@@ -1,10 +1,18 @@
 <app-admin-shell>
   <header class="page-heading">
-    <h1>Mi perfil</h1>
-    <p>Actualiza el nombre y el teléfono de tu cuenta administradora.</p>
+    <h1>Cuenta y configuración</h1>
+    <p>Gestiona tus datos personales, la seguridad de tu cuenta y la vista de avisos.</p>
   </header>
   <section class="profile-panel" aria-labelledby="profile-details">
     <h2 id="profile-details">Datos personales</h2>
+    @if (account(); as user) {
+      <dl class="account-details">
+        <div><dt>Correo de la cuenta</dt><dd>{{ user.email }}</dd></div>
+        <div><dt>Rol</dt><dd>{{ user.role === 'CLINIC_ADMIN' ? 'Administración de clínica' : user.role }}</dd></div>
+      </dl>
+    } @else if (accountUnavailable()) {
+      <p class="muted">No pudimos consultar el correo ni el rol de la cuenta.</p>
+    }
     @if (!ready() && busy()) {
       <p role="status">Cargando perfil…</p>
     }
@@ -12,6 +20,23 @@
       <p class="error" role="alert">{{ error() }}</p>
     }
     @if (ready()) {
+      <div class="photo-settings">
+        @if (imageUrl(); as image) {
+          <img [src]="image" alt="Foto de perfil" width="64" height="64">
+        }
+        <div>
+          <label for="profile-photo">Foto de perfil <span>(opcional)</span></label>
+          <input id="profile-photo" #file type="file" accept="image/png,image/jpeg" (change)="selectPhoto(file)"
+            [disabled]="busy() || photoBusy()" aria-describedby="photo-format">
+          <p id="photo-format" class="muted">JPEG o PNG de hasta 5 MB.</p>
+          @if (imageUrl()) {
+            <button class="outline" type="button" (click)="removePhoto()" [disabled]="busy() || photoBusy()">Quitar foto</button>
+          }
+        </div>
+      </div>
+      @if (photoError()) { <p class="error" role="alert">{{ photoError() }}</p> }
+      @if (photoBusy()) { <p role="status">Actualizando foto…</p> }
+      @if (photoMessage()) { <p class="success" role="status">{{ photoMessage() }}</p> }
       <form [formGroup]="form" (ngSubmit)="save()">
         <label for="full-name">Nombre completo</label>
         <input id="full-name" type="text" formControlName="fullName" autocomplete="name" maxlength="255" required
@@ -27,7 +52,7 @@
         @if (form.controls.phoneNumber.touched && form.controls.phoneNumber.invalid) {
           <p class="error" id="phone-message">Ingresa un número de 6 a 30 caracteres, con código de país si corresponde.</p>
         }
-        <button class="primary-action" type="submit" [disabled]="busy() || !form.dirty">
+        <button class="primary-action" type="submit" [disabled]="busy() || photoBusy() || !form.dirty">
           {{ busy() ? 'Guardando…' : 'Guardar cambios' }}
         </button>
         @if (saved() && !form.dirty) {
@@ -37,5 +62,20 @@
     } @else if (!busy()) {
       <button class="outline" type="button" (click)="load()">Reintentar</button>
     }
+  </section>
+  <app-account-security />
+  <section class="profile-panel" aria-labelledby="notices-title">
+    <h2 id="notices-title">Notificaciones</h2>
+    <p class="muted" id="notice-help">Elige qué categoría abrir primero en Avisos administrativos. La preferencia se guarda en este navegador.</p>
+    <label for="notice-type">Categoría inicial</label>
+    <select id="notice-type" #notice (change)="updateNotice(notice.value); notice.value = noticeType()" aria-describedby="notice-help">
+      <option value="" [selected]="noticeType() === ''">Todas</option>
+      @for (kind of noticeKinds; track kind.slug) {
+        <option [value]="kind.slug" [selected]="noticeType() === kind.slug">{{ kind.title }}</option>
+      }
+    </select>
+    @if (noticeSaved()) { <p class="success" role="status">Preferencia guardada.</p> }
+    @if (noticeError()) { <p class="error" role="alert">No pudimos guardar la preferencia en este navegador.</p> }
+    <a routerLink="/notifications/administrative" [queryParams]="noticeType() ? { tipo: noticeType() } : {}">Abrir avisos administrativos</a>
   </section>
 </app-admin-shell>

@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, map, of, switchMap } from 'rxjs';
 import { AdminShellComponent } from '../../../../shared/presentation/admin-shell/admin-shell.component';
 import { NOTIFICATIONS_PORT } from '../../../application/communications.ports';
+import { NoticeViewPreference } from '../../../infrastructure/notice-view-preference';
 import {
   NotificationDelivery, channelLabel, deliveryStatusLabel, showsAttempts
 } from '../../../domain/model/notification-delivery.model';
@@ -32,6 +33,7 @@ export class NotificationCenterComponent implements OnInit {
   private readonly detailRequests = new Subject<string | null>();
   private readonly deliveryRequests = new Subject<string | null>();
 
+  readonly noticePreferences = inject(NoticeViewPreference);
   readonly typeLabel = typeLabel;
   readonly channelLabel = channelLabel;
   readonly deliveryStatusLabel = deliveryStatusLabel;

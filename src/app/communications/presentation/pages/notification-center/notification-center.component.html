@@ -6,7 +6,7 @@
       <span aria-current="page">Notificaciones</span>
     </nav>
     <h1>Notificaciones</h1>
-    <p>Consulta los eventos de tu cuenta y de tu clínica. <a routerLink="/notifications/administrative">Ver avisos administrativos</a></p>
+    <p>Consulta los eventos de tu cuenta y de tu clínica. <a routerLink="/notifications/administrative" [queryParams]="noticePreferences.params()">Ver avisos administrativos</a></p>
   </header>
 
   <div class="toolbar">

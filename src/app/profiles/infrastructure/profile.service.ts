@@ -10,5 +10,15 @@ export class ProfileService {
 
   load() { return this.http.get<ProfileDetails>(this.url); }
 
-  save(profile: ProfileDetails) { return this.http.put<ProfileDetails>(this.url, profile); }
+  save(profile: Pick<ProfileDetails, 'fullName' | 'phoneNumber'>) {
+    return this.http.put<ProfileDetails>(this.url, profile);
+  }
+
+  uploadPhoto(file: File) {
+    const form = new FormData();
+    form.append('image', file);
+    return this.http.put<ProfileDetails>(this.url + '/image', form);
+  }
+
+  removePhoto() { return this.http.delete<ProfileDetails>(this.url + '/image'); }
 }

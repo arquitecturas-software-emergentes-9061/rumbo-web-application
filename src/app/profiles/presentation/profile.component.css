@@ -11,3 +11,21 @@ button { min-height: 44px; justify-self: start; padding: 8px 14px; font: inherit
 .error, .success { margin: 0 0 12px; font-size: .9rem; }
 .error { color: var(--error); }
 .success { color: var(--success); }
+
+.profile-panel { margin-block-end: 20px; }
+h3 { margin: 0 0 8px; font-size: 1rem; }
+.muted { color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.account-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; margin: 0 0 20px; }
+.account-details dt { color: var(--muted); font-size: .875rem; }
+.account-details dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+.photo-settings { display: flex; flex-wrap: wrap; align-items: start; gap: 12px; margin-block-end: 20px; }
+.photo-settings img { object-fit: cover; border-radius: 50%; }
+.photo-settings > div { flex: 1; min-width: min(100%, 200px); }
+.photo-settings input { display: block; margin: 6px 0 0; }
+.photo-settings p { margin-block: 4px 8px; }
+.settings-section { margin-block-start: 24px; padding-block-start: 20px; border-top: 1px solid var(--line); }
+.session-list { display: grid; gap: 10px; padding: 0; margin: 12px 0 0; list-style: none; }
+.session-list li { display: grid; gap: 4px; justify-items: start; padding: 12px; border: 1px solid var(--line); border-radius: var(--control-radius); }
+.inline-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+select { display: block; min-height: 44px; width: min(100%, 22rem); padding: 6px 8px; margin-block: 6px 12px; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--control-line); border-radius: var(--control-radius); }
+a { color: var(--primary-hover); text-underline-offset: 3px; }
