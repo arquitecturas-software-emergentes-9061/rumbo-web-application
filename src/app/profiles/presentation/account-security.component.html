@@ -1,0 +1,48 @@
+<section class="profile-panel" aria-labelledby="security-title">
+  <h2 id="security-title">Seguridad</h2>
+  <h3>Cambiar contraseña</h3>
+  <p class="muted">Usa de 8 a 72 caracteres, con una mayúscula y un número. Al cambiarla, se cerrarán tus otras sesiones.</p>
+  <form [formGroup]="form" (ngSubmit)="changePassword()">
+    <label for="current-password">Contraseña actual</label>
+    <input id="current-password" type="password" autocomplete="current-password" maxlength="72" formControlName="currentPassword" required>
+    <label for="new-password">Contraseña nueva</label>
+    <input id="new-password" type="password" autocomplete="new-password" maxlength="72" formControlName="newPassword" required>
+    <label for="confirm-password">Repite la contraseña nueva</label>
+    <input id="confirm-password" type="password" autocomplete="new-password" maxlength="72" formControlName="confirmPassword" required>
+    @if (passwordError()) { <p class="error" role="alert">{{ passwordError() }}</p> }
+    @if (changed()) { <p class="success" role="status">Contraseña actualizada.</p> }
+    <button class="primary-action" type="submit" [disabled]="changing() || ending()">{{ changing() ? 'Guardando…' : 'Cambiar contraseña' }}</button>
+  </form>
+
+  <div class="settings-section">
+    <h3>Sesiones activas</h3>
+    @if (loadingSessions()) { <p role="status">Consultando sesiones…</p> }
+    @if (sessionError()) {
+      <p class="error" role="alert">{{ sessionError() }}</p>
+      <button type="button" class="outline" (click)="loadSessions()" [disabled]="loadingSessions() || ending()">Actualizar sesiones</button>
+    }
+    @if (sessionStatus()) { <p class="success" role="status">{{ sessionStatus() }}</p> }
+    @if (!loadingSessions() && !sessionError() && sessions().length === 0) {
+      <p>No hay sesiones activas.</p>
+    }
+    <ul class="session-list">
+      @for (session of sessions(); track session.id) {
+        <li>
+          <strong>{{ session.current ? 'Esta sesión' : 'Otra sesión' }}</strong>
+          <span class="muted">Iniciada el {{ session.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          <span class="muted">Vence el {{ session.expiresAt | date:'dd/MM/yyyy HH:mm' }}</span>
+          @if (confirmEnd()?.id === session.id) {
+            <div class="inline-actions">
+              <button type="button" class="outline" [disabled]="ending() || changing() || loadingSessions()" (click)="endSelectedSession()">Confirmar cierre</button>
+              <button type="button" class="outline" [disabled]="ending()" (click)="confirmEnd.set(null)">Cancelar</button>
+            </div>
+          } @else {
+            <button type="button" class="outline" [disabled]="ending() || changing() || loadingSessions()" (click)="confirmEnd.set(session)">
+              {{ session.current ? 'Cerrar esta sesión' : 'Cerrar sesión' }}
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  </div>
+</section>
