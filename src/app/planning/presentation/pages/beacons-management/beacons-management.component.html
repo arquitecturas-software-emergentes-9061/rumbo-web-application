@@ -173,7 +173,7 @@
               }
             </div>
           } @else {
-            <p class="notice">Este piso aún no tiene un plano en borrador. Carga y calibra un plano en Mapas para ubicar balizas.</p>
+            <p class="notice">Este piso aún no tiene un plano en borrador. Carga y calibra un plano en Mapas para ubicar balizas; si ya publicaste el mapa, pulsa «Crear borrador» en el Editor de mapa para editar una nueva versión.</p>
           }
           @if (panelUnplaced().length > 0) {
             <ul class="unplaced" aria-label="Balizas sin ubicar">
@@ -297,7 +297,7 @@
               </div>
               <small class="muted">Plano de {{ bounds.widthUnits }} × {{ bounds.heightUnits }} unidades.</small>
             } @else {
-              <p class="notice">Este piso aún no tiene un plano en borrador, por lo que no se puede ubicar la baliza.</p>
+              <p class="notice">Este piso aún no tiene un plano en borrador, por lo que no se puede ubicar la baliza. Si ya publicaste el mapa, pulsa «Crear borrador» en el Editor de mapa para editar una nueva versión.</p>
             }
           }
           <div class="toggle">

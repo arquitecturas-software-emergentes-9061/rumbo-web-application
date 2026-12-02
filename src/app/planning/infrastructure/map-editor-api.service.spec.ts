@@ -55,6 +55,22 @@ describe('MapEditorApiService first draft', () => {
     expect(snapshot).toMatchObject({ mapId: 'm1', modelVersionId: 'v1', etag: '"rev-0"' });
   });
 
+  it('copies the current published version into a new draft', () => {
+    let snapshot: unknown;
+    service.createFromPublished('site-1').subscribe(value => snapshot = value);
+    http.expectOne(`${environment.apiUrl}/sites/site-1/published-map`)
+      .flush({ siteId: 'site-1', mapId: 'm1', modelVersionId: 'published-v1', status: 'PUBLISHED' });
+    const request = http.expectOne(`${environment.apiUrl}/sites/site-1/maps/m1/versions`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ sourceVersionId: 'published-v1' });
+    request.flush({
+      siteId: 'site-1', mapId: 'm1', modelVersionId: 'v2', status: 'DRAFT',
+      plans: [{ floorId: 'f1', planVersionId: 'p1', widthUnits: 200, heightUnits: 100, metersPerUnit: 0.05 }],
+      nodes: [], connections: [], destinations: []
+    }, { headers: { ETag: '"rev-0"' }, status: 201, statusText: 'Created' });
+    expect(snapshot).toMatchObject({ mapId: 'm1', modelVersionId: 'v2', etag: '"rev-0"' });
+  });
+
   it('fails when the response carries no ETag', () => {
     let failed = false;
     service.createFirstDraft('s', [{ floorId: 'f', planVersionId: 'p' }]).subscribe({ error: () => failed = true });
