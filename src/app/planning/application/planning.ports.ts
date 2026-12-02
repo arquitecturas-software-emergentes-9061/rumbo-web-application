@@ -53,6 +53,8 @@ export const DRAFT_GRAPH_PORT = new InjectionToken<DraftGraphPort>('Planning dra
 export interface MapEditorPort {
   load(siteId: string): Observable<EditorSnapshot | null>;
   createFirstDraft(siteId: string, plans: { floorId: string; planVersionId: string }[]): Observable<EditorSnapshot>;
+  /** Starts a new draft as an editable copy of the site's current published map. */
+  createFromPublished(siteId: string): Observable<EditorSnapshot>;
   save(snapshot: EditorSnapshot, graph: EditorGraph): Observable<EditorSnapshot>;
   publish(snapshot: EditorSnapshot): Observable<PublishedMapVersion>;
 }

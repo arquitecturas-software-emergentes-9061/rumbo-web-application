@@ -4,6 +4,7 @@ import { map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { NotificationsPort } from '../application/communications.ports';
 import { NoticeSite } from '../domain/model/administrative-notice.model';
+import { NotificationDelivery } from '../domain/model/notification-delivery.model';
 import { Notification, NotificationPage, NotificationQuery, PAGE_SIZE } from '../domain/model/notification.model';
 
 @Injectable({ providedIn: 'root' })
@@ -23,6 +24,10 @@ export class NotificationsService implements NotificationsPort {
 
   get(id: string) {
     return this.http.get<Notification>(this.item(id), { headers: this.headers });
+  }
+
+  delivery(id: string) {
+    return this.http.get<NotificationDelivery>(this.item(id) + '/delivery');
   }
 
   markRead(id: string) {

@@ -1,7 +1,7 @@
 <app-admin-shell [context]="site()?.name ?? null">
   <header class="page-heading">
     <nav class="breadcrumb" aria-label="Ubicación actual">
-      <span>Analíticas</span>
+      <a routerLink="/analytics" [queryParams]="{ sede: siteId(), desde: fromDate(), hasta: toDate() }">Analíticas</a>
       <span aria-hidden="true">/</span>
       <span aria-current="page">Mapa de calor</span>
     </nav>
@@ -56,6 +56,8 @@
         }
       </div>
 
+      <app-incident-layer-selector />
+
       <div class="layout">
         <section class="card map-card" aria-labelledby="map-title">
           <div class="map-header">
@@ -79,7 +81,8 @@
                 @for (node of floorNodes(); track node.id) {
                   <circle class="node" [attr.cx]="node.x" [attr.cy]="node.y" [attr.r]="unit() * 0.8" />
                 }
-                @for (cell of cells(); track cell.nodeReference) {
+                <svg:g app-incident-marks [unit]="unit()" />
+                @for (cell of incidents.layer() === 'desvios' ? cells() : []; track cell.nodeReference) {
                   <circle class="heat" [class]="'heat ' + cell.level" [attr.cx]="cell.x" [attr.cy]="cell.y"
                     [attr.r]="unit() * (cell.level === 'high' ? 7 : cell.level === 'medium' ? 5.5 : 4)" />
                   @if (highlighted() === cell.nodeReference) {
@@ -98,15 +101,16 @@
               <p class="hint">Este piso no tiene un plano en el modelo publicado.</p>
             }
           </div>
-          @if (!loading() && !floorHasData()) {
+          @if (!loading() && !floorHasData() && incidents.layer() === 'desvios') {
             <p class="notice" role="status">No hay desvíos ni recálculos registrados en este piso para el periodo elegido.</p>
           }
-          @if (placement().unplaced > 0 || (heatmap()?.discardedEvents ?? 0) > 0) {
+          @if (incidents.layer() === 'desvios' && (placement().unplaced > 0 || (heatmap()?.discardedEvents ?? 0) > 0)) {
             <p class="hint">
               @if (placement().unplaced > 0) { {{ count(placement().unplaced, 'zona no aparece', 'zonas no aparecen') }} porque su nodo ya no está en el mapa publicado. }
               @if ((heatmap()?.discardedEvents ?? 0) > 0) { {{ count(heatmap()!.discardedEvents, 'evento llegó', 'eventos llegaron') }} sin piso o nodo y no se pueden ubicar. }
             </p>
           }
+          @if (incidents.layer() === 'desvios') {
           <div class="legend">
             <strong>Leyenda:</strong>
             <ul>
@@ -116,8 +120,10 @@
               <li><span class="swatch node-swatch"></span>Nodo del mapa</li>
             </ul>
           </div>
+          }
         </section>
 
+        @if (incidents.layer() === 'desvios') {
         <aside class="card problems" aria-labelledby="problems-title">
           <h2 id="problems-title">Rutas problemáticas <span class="pill">{{ problems().length }} {{ problems().length === 1 ? 'activa' : 'activas' }}</span></h2>
           <p class="hint">Zonas con más desvíos y recálculos en {{ floor()?.name ?? 'este piso' }}.</p>
@@ -139,6 +145,9 @@
           }
           <p class="tip">💡 Consejo: agrega una baliza intermedia o revisa los muros en el editor de mapa donde se concentran los desvíos.</p>
         </aside>
+        } @else {
+        <app-incident-list />
+        }
       </div>
     } @else if (loading()) {
       <p role="status">Cargando el mapa de calor…</p>

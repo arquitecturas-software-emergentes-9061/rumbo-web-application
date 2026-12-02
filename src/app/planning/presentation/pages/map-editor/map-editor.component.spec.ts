@@ -33,8 +33,8 @@ describe('MapEditorComponent', () => {
     scaleStatus: 'PROVISIONAL', metersPerUnit: null, proposal, ...overrides
   });
   const sites = { loadSites: () => of([site]), loadFloors: vi.fn() };
-  const plans = { list: vi.fn(), interpret: vi.fn() };
-  const drafts = { load: vi.fn(), save: vi.fn(), createFirstDraft: vi.fn(), publish: vi.fn() };
+  const plans = { list: vi.fn(), interpret: vi.fn(), original: vi.fn() };
+  const drafts = { load: vi.fn(), save: vi.fn(), createFirstDraft: vi.fn(), createFromPublished: vi.fn(), publish: vi.fn() };
   const draft = (scale: number | null = 0.5, graph: DraftSnapshot['graph'] = { nodes: [], connections: [], destinations: [] }): DraftSnapshot => ({
     siteId: 'site', mapId: 'm', modelVersionId: 'v', etag: '"rev-1"', graph,
     plans: [{ floorId: 'floor', planVersionId: 'pv', widthUnits: 100, heightUnits: 60, metersPerUnit: scale }]
@@ -103,6 +103,7 @@ describe('MapEditorComponent', () => {
     sites.loadFloors.mockReturnValue(of([floor]));
     drafts.load.mockReturnValue(of(draft()));
     plans.interpret.mockReturnValue(of(result()));
+    plans.original.mockReturnValue(of({ body: new Blob(['png'], { type: 'image/png' }), headers: { get: () => 'image/png' } }));
     TestBed.configureTestingModule({
       imports: [MapEditorComponent],
       providers: [provideRouter([]), { provide: SITES_PORT, useValue: sites },
@@ -120,6 +121,42 @@ describe('MapEditorComponent', () => {
       walls: [], doors: []
     });
   }
+
+  it('after publishing, creating a draft copies the published version', () => {
+    drafts.load.mockReturnValue(of(null));
+    drafts.createFirstDraft.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { code: 'SITE_MAP_ALREADY_EXISTS' }
+    })));
+    drafts.createFromPublished.mockReturnValue(of(draft()));
+    create([svg]);
+    component.createDraft();
+    expect(drafts.createFromPublished).toHaveBeenCalledWith('site');
+    expect(component.draft()).not.toBeNull();
+    expect(component.success()).toContain('a partir del mapa publicado');
+    expect(component.error()).toBeNull();
+  });
+
+  it('shows the uploaded plan under the canvas even when no model could be generated', async () => {
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:plan');
+    plans.interpret.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    const fixture = create([svg]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(plans.original).toHaveBeenCalledWith('site', 'floor', 'v2');
+    expect(component.planImage()).toBe('blob:plan');
+    expect(fixture.nativeElement.querySelector('image.plan-image')?.getAttribute('href')).toBe('blob:plan');
+    createUrl.mockRestore();
+  });
+
+  it('keeps the editor usable when the plan picture cannot be downloaded', async () => {
+    plans.original.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    const fixture = create([svg]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.planImage()).toBeNull();
+    expect(fixture.nativeElement.querySelector('image.plan-image')).toBeNull();
+    expect(fixture.nativeElement.querySelector('app-graph-canvas')).not.toBeNull();
+  });
 
   it('requires a saved calibrated draft and explicit review before publishing', () => {
     drafts.load.mockReturnValue(of(savedPublishableDraft()));
@@ -983,9 +1020,10 @@ describe('MapEditorComponent', () => {
       expect(component.notice()).toContain('ya tenía un borrador');
     });
 
-    it('explains that a site with a published map needs a new version instead', () => {
+    it('explains the published map when its copy cannot be started either', () => {
       drafts.load.mockReturnValue(of(null));
       drafts.createFirstDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'SITE_MAP_ALREADY_EXISTS' } })));
+      drafts.createFromPublished.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'SITE_MAP_ALREADY_EXISTS' } })));
       create([svg]);
       component.createDraft();
       expect(component.draft()).toBeNull();
