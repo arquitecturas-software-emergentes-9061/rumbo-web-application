@@ -18,7 +18,9 @@ describe('SitesManagementComponent', () => {
     visitorVisibility: () => of({ visible: false }),
     setVisitorVisibility: vi.fn(),
     createFloor: vi.fn(),
+    updateFloor: vi.fn(),
     createSite: vi.fn(),
+    updateSite: vi.fn(),
   };
   let component: SitesManagementComponent;
   beforeEach(() => {
@@ -60,6 +62,51 @@ describe('SitesManagementComponent', () => {
     component.saveSite(true);
     expect(service.createSite).toHaveBeenLastCalledWith({ name: second.name, address: first.address, allowDuplicateAddress: true });
     expect(component.success()).toBe('Sede registrada.');
+  });
+
+  it('prefills an existing site, updates it, and preserves the selected floors', () => {
+    const updated = { ...first, name: 'Sede Principal' };
+    service.updateSite.mockReturnValue(of(updated));
+    component.floors.set([floor]);
+    component.openSite(first);
+    expect(component.siteForm.getRawValue()).toEqual({ name: first.name, address: first.address });
+    component.siteForm.controls.name.setValue(updated.name);
+    component.saveSite();
+    expect(service.updateSite).toHaveBeenCalledWith(first.id, {
+      name: updated.name, address: first.address, allowDuplicateAddress: false
+    });
+    expect(component.selectedSite()).toEqual(updated);
+    expect(component.floors()).toEqual([floor]);
+  });
+
+  it('prefills and updates the selected floor without creating a duplicate row', () => {
+    component.floors.set([floor]);
+    component.openFloor(floor);
+    expect(component.floorForm.getRawValue()).toEqual({ number: -1, name: 'Sótano', description: '' });
+    const updated = { ...floor, number: 0, name: 'Recepción', description: 'Entrada principal' };
+    service.updateFloor.mockReturnValue(of(updated));
+    component.floorForm.setValue({ number: 0, name: 'Recepción', description: 'Entrada principal' });
+    component.saveFloor();
+    expect(service.updateFloor).toHaveBeenCalledWith(first.id, floor.id, {
+      number: 0, name: 'Recepción', description: 'Entrada principal'
+    });
+    expect(service.createFloor).not.toHaveBeenCalled();
+    expect(component.floors()).toEqual([updated]);
+    expect(component.editor()).toBeNull();
+  });
+
+  it('keeps the editor and typed values when the new floor level conflicts', () => {
+    component.floors.set([floor]);
+    component.openFloor(floor);
+    component.floorForm.controls.number.setValue(1);
+    service.updateFloor.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { code: 'FLOOR_NUMBER_EXISTS' }
+    })));
+    component.saveFloor();
+    expect(component.editor()).toBe('floor');
+    expect(component.floorForm.controls.number.value).toBe(1);
+    expect(component.error()).toContain('Ya existe un piso con este nivel');
+    expect(component.floors()).toEqual([floor]);
   });
 
   it('does not show a late response from a previously selected site', () => {

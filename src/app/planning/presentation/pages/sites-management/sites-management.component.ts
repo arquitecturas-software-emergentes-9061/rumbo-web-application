@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ValidatorFn, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -22,6 +23,12 @@ export class SitesManagementComponent implements OnInit {
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly service = inject(SITES_PORT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+  private readonly editorFirstField = viewChild<ElementRef<HTMLInputElement>>('editorFirstField');
+  private readonly nextAction = viewChild<ElementRef<HTMLElement>>('nextAction');
+  private readonly pageHeading = viewChild<ElementRef<HTMLElement>>('pageHeading');
+  private editorTrigger: HTMLElement | null = null;
   private readonly floorSelection = new Subject<string | null>();
 
   readonly organization = signal<ClinicOrganization | null>(null);
@@ -42,6 +49,13 @@ export class SitesManagementComponent implements OnInit {
   readonly success = signal<string | null>(null);
   readonly editor = signal<'clinic' | 'site' | 'floor' | null>(null);
   readonly editingSiteId = signal<string | null>(null);
+  readonly editingFloor = signal<Floor | null>(null);
+  readonly setupStep = computed(() => {
+    if (!this.organization()) return 1;
+    if (this.sites().length === 0) return 2;
+    if (!this.floorsLoading() && !this.floorError() && this.floors().length === 0) return 3;
+    return null;
+  });
   readonly duplicateAddress = signal(false);
 
   readonly siteForm = this.fb.group({
@@ -49,7 +63,7 @@ export class SitesManagementComponent implements OnInit {
     address: ['', [trimmedLength(1), Validators.maxLength(200)]]
   });
   readonly floorForm = this.fb.group({
-    number: this.fb.control<number | null>(0, [Validators.required, Validators.min(-2147483648),
+    number: this.fb.control<number | null>(null, [Validators.required, Validators.min(-2147483648),
       Validators.max(2147483647), control => Number.isInteger(control.value) ? null : { integer: true }]),
     name: ['', [trimmedLength(2), Validators.maxLength(100)]],
     description: ['', Validators.maxLength(250)]
@@ -103,9 +117,10 @@ export class SitesManagementComponent implements OnInit {
     ).subscribe({
       next: ({ clinic, sites }) => {
         this.organization.set(clinic);
-        this.sites.set(sites);
-        const current = sites.find(site => site.id === this.selectedSiteId());
-        this.selectSite(current?.id ?? sites[0]?.id ?? null);
+        const ordered = [...sites].sort((first, second) => first.name.localeCompare(second.name));
+        this.sites.set(ordered);
+        const current = ordered.find(site => site.id === this.selectedSiteId());
+        this.selectSite(current?.id ?? ordered[0]?.id ?? null);
       },
       error: error => {
         this.loadFailed.set(true);
@@ -115,6 +130,7 @@ export class SitesManagementComponent implements OnInit {
   }
 
   selectSite(id: string | null): void {
+    this.success.set(null);
     this.selectedSiteId.set(id);
     this.floorSelection.next(id);
   }
@@ -165,14 +181,17 @@ export class SitesManagementComponent implements OnInit {
     this.open('site');
   }
 
-  openFloor(): void {
-    this.floorForm.reset({ number: 0, name: '', description: '' });
+  openFloor(floor?: Floor): void {
+    this.editingFloor.set(floor ?? null);
+    this.floorForm.reset({
+      number: floor?.number ?? null, name: floor?.name ?? '', description: floor?.description ?? ''
+    });
     this.open('floor');
   }
 
   close(): void {
     if (this.saving()) return;
-    this.editor.set(null);
+    this.finishEditor();
     this.error.set(null);
     this.duplicateAddress.set(false);
   }
@@ -180,12 +199,19 @@ export class SitesManagementComponent implements OnInit {
   saveClinic(): void {
     if (this.clinicForm.invalid) return this.clinicForm.markAllAsTouched();
     const value = this.clinicForm.getRawValue();
+    const editing = this.organization() !== null;
     this.save(this.service.saveOrganization({
       name: value.name.trim(), code: value.code.trim(), contactEmail: value.contactEmail.trim(), phone: value.phone.trim() || null
     }), clinic => {
       this.organization.set(clinic);
-      this.success.set('Datos de la clínica guardados.');
+      this.success.set(editing ? 'Datos de la clínica guardados.' : 'Clínica registrada.');
     });
+  }
+
+  clearAddressConflict(): void {
+    if (!this.duplicateAddress()) return;
+    this.duplicateAddress.set(false);
+    this.error.set(null);
   }
 
   saveSite(allowDuplicateAddress = false): void {
@@ -196,7 +222,7 @@ export class SitesManagementComponent implements OnInit {
     this.save(id ? this.service.updateSite(id, request) : this.service.createSite(request), site => {
       this.sites.update(sites => [...sites.filter(item => item.id !== site.id), site]
         .sort((first, second) => first.name.localeCompare(second.name)));
-      this.selectSite(site.id);
+      if (site.id !== this.selectedSiteId()) this.selectSite(site.id);
       this.success.set(id ? 'Datos de la sede guardados.' : 'Sede registrada.');
     });
   }
@@ -206,9 +232,15 @@ export class SitesManagementComponent implements OnInit {
     const site = this.selectedSite();
     const { number, name, description } = this.floorForm.getRawValue();
     if (!site || number === null) return;
-    this.save(this.service.createFloor(site.id, { number, name: name.trim(), description: description.trim() }), floor => {
-      this.floors.update(floors => [...floors, floor].sort((first, second) => first.number - second.number));
-      this.success.set('Piso registrado.');
+    const existing = this.editingFloor();
+    const data = { number, name: name.trim(), description: description.trim() };
+    const request = existing
+      ? this.service.updateFloor(site.id, existing.id, data)
+      : this.service.createFloor(site.id, data);
+    this.save(request, floor => {
+      this.floors.update(floors => [...floors.filter(item => item.id !== floor.id), floor]
+        .sort((first, second) => first.number - second.number));
+      this.success.set(existing ? 'Cambios del piso guardados.' : 'Piso registrado.');
     });
   }
 
@@ -216,7 +248,22 @@ export class SitesManagementComponent implements OnInit {
     this.duplicateAddress.set(false);
     this.error.set(null);
     this.success.set(null);
+    this.editorTrigger = this.document.activeElement instanceof HTMLElement ? this.document.activeElement : null;
     this.editor.set(editor);
+    afterNextRender(() => this.editorFirstField()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private finishEditor(): void {
+    const targetId = this.editorTrigger?.id;
+    const headingId = this.editor() === 'floor' ? 'floors-title' : 'selected-site-title';
+    this.editor.set(null);
+    afterNextRender(() => {
+      const target = (targetId ? this.document.getElementById(targetId) : null)
+        ?? this.nextAction()?.nativeElement
+        ?? this.document.getElementById(headingId)
+        ?? this.pageHeading()?.nativeElement;
+      target?.focus();
+    }, { injector: this.injector });
   }
 
   private save<T>(request: Observable<T>, success: (result: T) => void): void {
@@ -225,9 +272,9 @@ export class SitesManagementComponent implements OnInit {
     this.error.set(null);
     this.duplicateAddress.set(false);
     request.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false))).subscribe({
-      next: result => { this.editor.set(null); success(result); },
+      next: result => { success(result); this.finishEditor(); },
       error: (error: HttpErrorResponse) => {
-        this.duplicateAddress.set(error.error?.code === 'SITE_ADDRESS_EXISTS');
+        this.duplicateAddress.set(this.editor() === 'site' && error.error?.code === 'SITE_ADDRESS_EXISTS');
         this.error.set(this.message(error, 'El servidor no confirmó el guardado.'));
       }
     });
@@ -236,9 +283,13 @@ export class SitesManagementComponent implements OnInit {
   private message(error: HttpErrorResponse, fallback: string): string {
     if (error.error?.code === 'SITE_ADDRESS_EXISTS') return 'Ya existe una sede con esta dirección. Puedes corregirla o guardar de todas formas.';
     if (error.error?.code === 'FLOOR_NUMBER_EXISTS') return 'Ya existe un piso con este nivel en la sede.';
+    if (error.error?.code === 'PLAN_QUOTA_EXCEEDED') return 'Alcanzaste el límite de tu plan. Revisa tu suscripción para agregar más sedes o pisos.';
+    if (error.error?.code === 'SUBSCRIPTION_REQUIRED') return 'Necesitas una suscripción activa para registrar una sede o un piso.';
     if (error.status === 0) return 'No hay conexión con la API. Intenta de nuevo.';
     if (error.status === 403) return 'Tu cuenta no tiene permiso para esta operación.';
-    if (error.status === 404) return 'La sede ya no está disponible para tu cuenta.';
+    if (error.status === 404) return this.editor() === 'floor' && this.editingFloor()
+      ? 'El piso ya no está disponible en esta sede.'
+      : 'La sede ya no está disponible para tu cuenta.';
     if (error.status === 400) return 'Revisa los campos del formulario.';
     return fallback;
   }

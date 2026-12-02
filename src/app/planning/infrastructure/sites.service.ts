@@ -43,6 +43,10 @@ export class SitesService implements SitesPort {
     return this.http.post<Floor>(this.floorsUrl(siteId), request);
   }
 
+  updateFloor(siteId: string, floorId: string, request: CreateFloorRequest) {
+    return this.http.put<Floor>(this.floorsUrl(siteId) + '/' + encodeURIComponent(floorId), request);
+  }
+
   getOrganization() {
     return this.http.get<ClinicOrganization>(this.clinicUrl).pipe(
       catchError(error => error.status === 404 ? of(null) : throwError(() => error))

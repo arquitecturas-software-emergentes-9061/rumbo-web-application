@@ -16,6 +16,7 @@ export interface SitesPort {
   updateSite(siteId: string, request: CreateSiteRequest): Observable<Site>;
   loadFloors(siteId: string): Observable<Floor[]>;
   createFloor(siteId: string, request: CreateFloorRequest): Observable<Floor>;
+  updateFloor(siteId: string, floorId: string, request: CreateFloorRequest): Observable<Floor>;
   getOrganization(): Observable<ClinicOrganization | null>;
   saveOrganization(profile: ClinicProfile): Observable<ClinicOrganization>;
 }
