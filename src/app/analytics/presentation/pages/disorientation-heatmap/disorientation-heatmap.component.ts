@@ -1,26 +1,33 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize, forkJoin, of } from 'rxjs';
 import { AdminShellComponent } from '../../../../shared/presentation/admin-shell/admin-shell.component';
 import { ANALYTICS_PORT } from '../../../application/analytics.ports';
 import {
   HeatLevel, NavigationHeatmap, PublishedSite, SiteModel, hotspots, placeCells, toCsv, toPeriod, wallSegments
 } from '../../../domain/model/heatmap.model';
+import { isDate } from '../../../domain/model/navigation-dashboard.model';
+import { IncidentLayerSelectorComponent, IncidentListComponent, IncidentMarksComponent } from '../../components/incident-layer/incident-layer.components';
+import { IncidentLayerState } from '../../components/incident-layer/incident-layer.state';
 
 const DAY = 24 * 60 * 60 * 1000;
-const isoDate = (time: number) => new Date(time).toISOString().slice(0, 10);
+// Days of Lima, which is UTC-5 all year.
+const isoDate = (time: number) => new Date(time - 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 @Component({
   selector: 'app-disorientation-heatmap',
-  imports: [AdminShellComponent, RouterLink],
+  imports: [AdminShellComponent, RouterLink, IncidentLayerSelectorComponent, IncidentMarksComponent, IncidentListComponent],
+  providers: [IncidentLayerState],
   templateUrl: './disorientation-heatmap.component.html',
   styleUrl: './disorientation-heatmap.component.css'
 })
 export class DisorientationHeatmapComponent implements OnInit {
   private readonly analytics = inject(ANALYTICS_PORT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+  readonly incidents = inject(IncidentLayerState);
 
   readonly legend: { level: HeatLevel; label: string }[] = [
     { level: 'low', label: 'Bajo (1–5 desvíos)' },
@@ -71,11 +78,12 @@ export class DisorientationHeatmapComponent implements OnInit {
   readonly floorHasData = computed(() => this.placement().placed.some(cell => cell.deviations + cell.recalculations > 0));
 
   ngOnInit(): void {
+    const requested = this.readUrl();
     this.analytics.listSites().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: sites => {
         this.sites.set(sites);
         if (sites.length === 0) { this.loading.set(false); return; }
-        this.selectSite(sites[0].id);
+        this.selectSite(sites.find(item => item.id === requested)?.id ?? sites[0].id);
       },
       error: (error: HttpErrorResponse) => { this.loading.set(false); this.error.set(this.message(error)); }
     });
@@ -86,6 +94,7 @@ export class DisorientationHeatmapComponent implements OnInit {
     this.model.set(null);
     this.heatmap.set(null);
     this.highlighted.set(null);
+    this.incidents.use(null);
     this.load(true);
   }
 
@@ -96,6 +105,7 @@ export class DisorientationHeatmapComponent implements OnInit {
 
   selectFloor(id: string): void {
     this.floorId.set(id);
+    this.incidents.floorId.set(id);
     this.highlighted.set(null);
   }
 
@@ -142,12 +152,23 @@ export class DisorientationHeatmapComponent implements OnInit {
           const busiest = [...floors].sort((a, b) => (totals.get(b.id) ?? 0) - (totals.get(a.id) ?? 0))[0];
           this.floorId.set(busiest?.id ?? null);
         }
+        this.incidents.floorId.set(this.floorId());
+        this.incidents.use(model && { siteId, from: period.from, to: period.to, model });
       },
       error: (error: HttpErrorResponse) => {
         if (error.error?.code === 'INVALID_DATE_RANGE' || error.status === 400) this.periodError.set('El periodo no es válido para la consulta.');
         else this.error.set(this.message(error));
       }
     });
+  }
+
+  /** Sede, fechas y capa con las que llega el enlace del resumen; lo que no es válido se ignora. */
+  private readUrl(): string | null {
+    const params = this.route.snapshot.queryParamMap;
+    const from = params.get('desde'), to = params.get('hasta'), layer = params.get('capa');
+    if (isDate(from) && isDate(to)) { this.fromDate.set(from); this.toDate.set(to); }
+    if (layer === 'zonas' || layer === 'posiciones') this.incidents.layer.set(layer);
+    return params.get('sede');
   }
 
   private message(error: HttpErrorResponse): string {

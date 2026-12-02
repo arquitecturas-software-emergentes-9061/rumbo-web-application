@@ -39,5 +39,14 @@ describe('Beacon inventory HTTP contract', () => {
       .flush({ plans: [{ floorId: 'f', planVersionId: 'v', widthUnits: 100, heightUnits: 60 }] });
     service.loadPlanBounds('site-1').subscribe(plans => expect(plans).toEqual([]));
     http.expectOne(base + '/maps/draft/graph').flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne(base + '/published-map').flush(null, { status: 404, statusText: 'Not Found' });
+  });
+
+  it('uses the published plans when the map has no draft', () => {
+    service.loadPlanBounds('site-1').subscribe(plans => expect(plans).toEqual([
+      { floorId: 'f', planVersionId: 'p', widthUnits: 3638, heightUnits: 2573 }]));
+    http.expectOne(base + '/maps/draft/graph').flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne({ method: 'GET', url: base + '/published-map' })
+      .flush({ plans: [{ floorId: 'f', planVersionId: 'p', widthUnits: 3638, heightUnits: 2573, metersPerUnit: 0.0066 }] });
   });
 });

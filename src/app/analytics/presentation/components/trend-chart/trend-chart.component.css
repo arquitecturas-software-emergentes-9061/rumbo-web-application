@@ -1,0 +1,31 @@
+:host { display: block; min-width: 0; }
+figure { margin: 0; }
+h3 { margin: 0; font-size: 1rem; }
+p { margin: 4px 0 8px; color: var(--muted); font-size: .82rem; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; padding: 0; list-style: none; font-size: .82rem; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 14px; height: 4px; border-radius: 2px; }
+.canvas { position: relative; }
+svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+svg:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.grid { stroke: var(--line); stroke-width: 1; }
+.cursor { stroke: var(--control-line); stroke-width: 1; }
+.axis { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.end { fill: var(--ink); font-size: 12px; }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dot { stroke: var(--panel); stroke-width: 2; }
+.dim { opacity: .45; }
+.tooltip { position: absolute; top: 4px; display: grid; gap: 2px; margin-left: 10px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--control-line); border-radius: var(--control-radius); font-size: .8rem; white-space: nowrap; pointer-events: none; }
+.tooltip.flip { margin-left: -10px; transform: translateX(-100%); }
+.tooltip i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+/* El SVG encoge con la pantalla: se compensa para que se lea. La leyenda ya nombra las series. */
+@media (max-width: 700px) {
+  .axis { font-size: 21px; }
+  .end { display: none; }
+}
+details { margin-top: 8px; font-size: .82rem; }
+summary { cursor: pointer; color: var(--primary); }
+.scroll { max-height: 260px; margin-top: 8px; overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+th:first-child { text-align: left; font-weight: 500; }

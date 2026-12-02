@@ -1,0 +1,143 @@
+<app-admin-shell [context]="site()?.siteName ?? null">
+  <header class="page-heading">
+    <nav class="tabs" aria-label="Analíticas">
+      <a class="active" aria-current="page">Resumen</a>
+      <a routerLink="/analytics/heatmap" [queryParams]="{ sede: site()?.siteId, desde: fromDate(), hasta: toDate() }">Mapa de calor</a>
+    </nav>
+    <h1>Navegación en tus sedes</h1>
+    <p>Cómo se desplazan tus visitantes y dónde tienen problemas. Las fechas usan la hora de Lima.</p>
+  </header>
+
+  <form class="filters card" (submit)="$event.preventDefault(); apply(from.value, to.value)">
+    <label class="site">Sede
+      <select name="sede" [disabled]="sites().length < 2" (change)="selectSite($any($event.target).value)">
+        @for (item of sites(); track item.siteId) { <option [value]="item.siteId" [selected]="item.siteId === site()?.siteId">{{ item.siteName }}</option> }
+      </select>
+    </label>
+    <label>Desde <input #from name="desde" type="date" [value]="fromDate()" [attr.aria-invalid]="periodError() ? 'true' : null" /></label>
+    <label>Hasta <input #to name="hasta" type="date" [value]="toDate()" [attr.aria-invalid]="periodError() ? 'true' : null" /></label>
+    <button class="primary" type="submit">Aplicar</button>
+    <div class="presets" role="group" aria-label="Periodos frecuentes">
+      @for (days of presets; track days) {
+        <button class="outline" type="button" [attr.aria-pressed]="isPreset(days)" (click)="usePreset(days)">{{ days }} días</button>
+      }
+    </div>
+    <button class="outline" type="button" [disabled]="!period() || overview.loading()" (click)="refresh()">Actualizar</button>
+  </form>
+
+  @if (periodError(); as text) { <p class="alert" role="alert">{{ text }}</p> }
+  @if (unknownSite()) { <p class="alert" role="alert">La sede indicada no está entre tus sedes. Se muestra {{ site()?.siteName }}.</p> }
+  @if (overview.loading()) { <p role="status">Cargando tus sedes…</p> }
+  @if (overview.error(); as text) {
+    <div class="alert" role="alert"><p>{{ text }}</p><button class="outline" type="button" (click)="loadOverview()">Reintentar</button></div>
+  }
+  @if (overview.value() && sites().length === 0) {
+    <section class="card empty">
+      <h2>Aún no tienes sedes</h2>
+      <p>Registra una sede para consultar sus recorridos.</p>
+      <a routerLink="/planning/sites">Ir a Clínicas y sedes</a>
+    </section>
+  }
+
+  @if (site()) {
+    <section aria-labelledby="indicators-title">
+      <h2 id="indicators-title">Indicadores</h2>
+      @if (summary.error(); as text) {
+        <div class="alert" role="alert"><p>{{ text }}</p><button class="outline" type="button" (click)="loadSummary()">Reintentar indicadores</button></div>
+      }
+      @if (feedback.error(); as text) {
+        <div class="alert" role="alert"><p>{{ text }}</p><button class="outline" type="button" (click)="loadFeedback()">Reintentar incidencias</button></div>
+      }
+      @if (summary.loading() || feedback.loading()) { <p role="status">Cargando indicadores…</p> }
+      @if (summary.value(); as data) {
+        @if (!data.hasData) { <p class="notice" role="status">No hay recorridos en este periodo.</p> }
+      }
+      <dl class="tiles">
+        @if (summary.value(); as data) {
+          <div class="card" data-tile="started"><dt>Sesiones iniciadas</dt><dd>{{ data.startedSessions }}</dd>
+            <dd class="hint">Recorridos que obtuvieron una ruta.</dd></div>
+          <div class="card" data-tile="finished"><dt>Sesiones finalizadas</dt><dd>{{ data.finishedSessions }}</dd>
+            <dd class="hint">
+              @if (data.hasData) {
+                {{ percent(data.completionRate) }} de las iniciadas llegó al destino. Duración media: {{ duration(data.averageDurationSeconds) }}.
+              } @else { Terminadas al llegar o canceladas. }
+            </dd></div>
+        }
+        @if (totals(); as count) {
+          <div class="card" data-tile="deviations"><dt>Desvíos</dt>
+            @if (noDeviations()) {
+              <dd class="text">Sin registros</dd><dd class="hint">La app aún no envía desvíos ni recálculos.</dd>
+            } @else {
+              <dd>{{ count.deviations }}</dd><dd class="hint">Veces que un visitante salió de su ruta. Recálculos: {{ count.recalculations }}.</dd>
+            }
+          </div>
+        }
+        @if (feedback.value(); as data) {
+          <div class="card" data-tile="incidents"><dt>Incidencias</dt><dd>{{ data.incidents }}</dd>
+            <dd class="hint">Problemas reportados por los visitantes.
+              @if (data.incidentsWithoutPosition > 0) { {{ data.incidentsWithoutPosition }} sin posición en el plano. }
+            </dd></div>
+          <div class="card" data-tile="score"><dt>Calificación</dt><dd class="text">{{ score(data.averageScore) }}</dd>
+            <dd class="hint">{{ data.ratings === 1 ? '1 valoración' : data.ratings + ' valoraciones' }} del guiado.</dd></div>
+        }
+      </dl>
+      @if (feedback.value(); as data) {
+        @if (data.incidentsByCategory.length) {
+          <div class="card">
+            <h3>Incidencias por tipo</h3>
+            <ul class="categories">
+              @for (item of data.incidentsByCategory; track item.category) { <li><span>{{ categoryLabel(item.category) }}</span><b>{{ item.incidents }}</b></li> }
+            </ul>
+            <a routerLink="/analytics/heatmap" [queryParams]="{ sede: site()!.siteId, desde: fromDate(), hasta: toDate(), capa: 'zonas' }">Ver dónde ocurren en el mapa</a>
+          </div>
+        }
+      }
+    </section>
+
+    <section aria-labelledby="trends-title">
+      <h2 id="trends-title">Tendencias</h2>
+      @if (trend.loading()) { <p role="status">Cargando tendencias…</p> }
+      @if (trend.error(); as text) {
+        <div class="alert" role="alert"><p>{{ text }}</p><button class="outline" type="button" (click)="loadTrend()">Reintentar tendencias</button></div>
+      }
+      @if (trend.value()) {
+        @if (charts(); as chart) {
+          @if (weekly()) { <p class="hint">Cada punto es una semana que empieza el lunes; la primera y la última pueden estar incompletas.</p> }
+          <div class="charts">
+            <div class="card"><app-trend-chart title="Sesiones" [labels]="chart.labels" [series]="chart.sessions"
+              description="Iniciadas y finalizadas por fecha. Incluye las finalizadas que empezaron antes del periodo, por eso puede diferir del indicador." /></div>
+            @if (noDeviations()) {
+              <div class="card"><h3>Desvíos y recálculos</h3><p class="hint">Sin registros: la app aún no envía desvíos ni recálculos.</p></div>
+            } @else {
+              <div class="card"><app-trend-chart title="Desvíos y recálculos" [labels]="chart.labels" [series]="chart.deviations"
+                description="Salidas de la ruta y rutas calculadas de nuevo." /></div>
+            }
+            <div class="card"><app-trend-chart title="Incidencias" kind="bar" [labels]="chart.labels" [series]="chart.incidents"
+              description="Problemas reportados por los visitantes." /></div>
+          </div>
+        } @else {
+          <p class="notice" role="status">No hay actividad para dibujar tendencias en este periodo.</p>
+        }
+      }
+    </section>
+
+    @if (sites().length > 1) {
+      <section aria-labelledby="sites-title">
+        <h2 id="sites-title">Comparación entre sedes</h2>
+        <div class="card scroll" tabindex="0" role="region" aria-labelledby="sites-title">
+          <table>
+            <thead><tr><th scope="col">Sede</th><th scope="col">Iniciadas</th><th scope="col">Finalizadas</th><th scope="col">Llegaron</th><th scope="col">Incidencias</th><th scope="col">Calificación</th></tr></thead>
+            <tbody>
+              @for (item of sites(); track item.siteId) {
+                <tr [class.current]="item.siteId === site()!.siteId">
+                  <th scope="row">{{ item.siteName }}</th><td>{{ item.startedSessions }}</td><td>{{ item.finishedSessions }}</td>
+                  <td>{{ item.startedSessions ? percent(item.completionRate) : '—' }}</td><td>{{ item.incidents }}</td><td>{{ score(item.averageScore) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+</app-admin-shell>
