@@ -5,253 +5,275 @@
       <span aria-hidden="true">›</span>
       <span aria-current="page">Clínicas y sedes</span>
     </nav>
-    <h1>Clínicas, sedes y pisos</h1>
+    <h1 #pageHeading tabindex="-1">Clínicas, sedes y pisos</h1>
+    <p>Administra los lugares donde las personas podrán orientarse con Rumbo.</p>
   </header>
-  @if (editor() === null && error(); as message) {
-    <p class="alert" role="alert">{{ message }}</p>
-  }
+
   @if (success(); as message) {
     <p class="success" role="status">{{ message }}</p>
   }
-  @if (loading()) {
-    <p role="status">Cargando estructura de la clínica…</p>
-  } @else if (loadFailed()) {
-    <button type="button" class="outline" (click)="reload()">Reintentar</button>
-  } @else {
-    <div class="columns">
-      <section class="card structure" aria-labelledby="structure-title">
-        <h2 id="structure-title">
-          Sedes y pisos
-          <small>{{ sites().length }} {{ sites().length === 1 ? 'sede' : 'sedes' }}</small>
-        </h2>
-        <p class="clinic-name">{{ organization()?.name ?? 'Clínica sin registrar' }}</p>
-        <ul class="tree">
-          @for (site of sites(); track site.id) {
-            <li>
-              <button
-                type="button"
-                class="tree-site"
-                [attr.aria-pressed]="site.id === selectedSiteId()"
-                [disabled]="saving()"
-                (click)="close(); selectSite(site.id)"
-              >
-                {{ site.name }}
-              </button>
-              @if (site.id === selectedSiteId()) {
-                <ul>
-                  @for (floor of floors(); track floor.id) {
-                    <li>
-                      {{ floor.name }} <small>Niv. {{ floor.number }}</small>
-                    </li>
-                  }
-                </ul>
-              }
-            </li>
-          }
-        </ul>
-        <button
-          type="button"
-          class="outline"
-          [class.primary]="!organization()"
-          [disabled]="saving()"
-          (click)="openClinic()"
-        >
-          {{ organization() ? 'Editar clínica' : 'Registrar clínica' }}
-        </button>
-        <button
-          type="button"
-          class="outline"
-          [disabled]="!organization() || saving()"
-          (click)="openSite()"
-        >
-          + Agregar sede
-        </button>
-      </section>
 
-      <div class="details">
-        @if (editor() === 'clinic') {
-          <section class="card" aria-labelledby="clinic-title">
-            <h2 id="clinic-title">Datos de la clínica</h2>
-            <form [formGroup]="clinicForm" (ngSubmit)="saveClinic()">
-              <label
-                >Nombre de la clínica <input required formControlName="name" maxlength="160"
-              /></label>
-              <label
-                >Código institucional <input required formControlName="code" maxlength="60"
-              /></label>
-              <label
-                >Correo de contacto
-                <input required formControlName="contactEmail" type="email" maxlength="254"
-              /></label>
-              <label>Teléfono <input formControlName="phone" type="tel" maxlength="40" /></label>
-              @if (clinicForm.invalid && clinicForm.touched) {
-                <p class="alert" role="alert">
-                  Completa los campos obligatorios con datos válidos.
-                </p>
-              }
-              @if (error(); as message) {
-                <p class="alert" role="alert">{{ message }}</p>
-              }
-              <div class="actions">
-                <button class="primary" type="submit" [disabled]="saving()">Guardar clínica</button>
-                <button type="button" [disabled]="saving()" (click)="close()">Cancelar</button>
-              </div>
-            </form>
-          </section>
-        } @else if (editor() === 'site') {
-          <section class="card" aria-labelledby="site-title">
-            <h2 id="site-title">{{ editingSiteId() ? 'Datos de la sede' : 'Nueva sede' }}</h2>
-            <form [formGroup]="siteForm" (ngSubmit)="saveSite()">
-              <label
-                >Nombre de la sede <input required formControlName="name" maxlength="120"
-              /></label>
-              <label
-                >Dirección
-                <input
-                  required
-                  formControlName="address"
-                  maxlength="200"
-                  (input)="duplicateAddress.set(false)"
-              /></label>
-              @if (siteForm.invalid && siteForm.touched) {
-                <p class="alert" role="alert">Completa el nombre y la dirección de la sede.</p>
-              }
-              @if (error(); as message) {
-                <div class="alert" role="alert">
-                  @if (duplicateAddress()) {
-                    <strong>Posible sede duplicada</strong>
+  @if (loading()) {
+    <p class="surface notice" role="status">Cargando estructura de la clínica…</p>
+  } @else if (loadFailed()) {
+    <section class="surface notice">
+      <p class="alert" role="alert">{{ error() }}</p>
+      <button type="button" class="outline" (click)="reload()">Reintentar</button>
+    </section>
+  } @else {
+    @if (setupStep(); as current) {
+      <ol class="setup-steps" aria-label="Configuración de la clínica">
+        @for (step of ['Clínica', 'Sede', 'Piso']; track step; let index = $index) {
+          <li [class.complete]="index + 1 < current" [attr.aria-current]="index + 1 === current ? 'step' : null">
+            <span class="step-number" aria-hidden="true">{{ index + 1 }}</span>
+            <span>{{ step }}<small>{{ index + 1 < current ? 'Completado' : index + 1 === current ? 'Por completar' : 'Pendiente' }}</small></span>
+          </li>
+        }
+      </ol>
+    }
+
+    @switch (editor()) {
+      @case ('clinic') {
+        <section class="surface editor" aria-labelledby="clinic-title">
+          <h2 id="clinic-title">{{ organization() ? 'Editar clínica' : 'Registrar clínica' }}</h2>
+          <p>Ingresa los datos de la institución que administra las sedes.</p>
+          <form [formGroup]="clinicForm" (ngSubmit)="saveClinic()">
+            <fieldset [disabled]="saving()">
+              <div class="fields">
+                <label class="wide">Nombre de la clínica
+                  <input #editorFirstField required formControlName="name" maxlength="160" autocomplete="organization">
+                  @if (clinicForm.controls.name.touched && clinicForm.controls.name.invalid) {
+                    <small class="field-error">Ingresa el nombre de la clínica.</small>
                   }
-                  <p>{{ message }}</p>
-                </div>
-              }
-              <div class="actions">
-                @if (duplicateAddress()) {
-                  <button
-                    class="primary"
-                    type="button"
-                    [disabled]="saving()"
-                    (click)="saveSite(true)"
-                  >
-                    Guardar de todas formas
-                  </button>
-                  <button type="button" (click)="duplicateAddress.set(false); error.set(null)">
-                    Editar dirección
-                  </button>
-                } @else {
-                  <button class="primary" type="submit" [disabled]="saving()">Guardar sede</button>
-                }
-                <button type="button" [disabled]="saving()" (click)="close()">Cancelar</button>
+                </label>
+                <label><span id="clinic-code-label">Código institucional</span>
+                  <input required formControlName="code" maxlength="60" aria-labelledby="clinic-code-label" aria-describedby="clinic-code-help">
+                  <small id="clinic-code-help">Un código corto para identificar la clínica, por ejemplo CSG.</small>
+                </label>
+                <label>Correo de contacto
+                  <input required formControlName="contactEmail" type="email" maxlength="254" autocomplete="email">
+                  @if (clinicForm.controls.contactEmail.touched && clinicForm.controls.contactEmail.invalid) {
+                    <small class="field-error">Ingresa un correo válido.</small>
+                  }
+                </label>
+                <label>Teléfono <small>Opcional</small>
+                  <input formControlName="phone" type="tel" maxlength="40" autocomplete="tel">
+                </label>
               </div>
-            </form>
-          </section>
-        } @else if (selectedSite(); as site) {
-          <section class="card">
-            <div class="heading">
-              <h2>Datos de la sede</h2>
-              <button type="button" class="outline" (click)="openSite(site)">Editar sede</button>
-            </div>
-            <p>
-              <strong>{{ site.name }}</strong>
-            </p>
-            <p>{{ site.address ?? 'Sin dirección registrada' }}</p>
-            @if (visitorVisible() !== null) {
-              <h3>Acceso en Rumbo</h3>
-              <p>{{ visitorVisible() ? 'Visible para visitantes cuando hay un mapa publicado.' : 'Oculta en el catálogo de visitantes.' }}</p>
-              <button type="button" class="outline" [disabled]="updatingVisibility()" (click)="toggleVisitorVisibility(site.id)">
-                {{ visitorVisible() ? 'Ocultar a visitantes' : 'Mostrar a visitantes' }}
-              </button>
-              @if (visitorVisible()) {
-                <button type="button" class="outline" (click)="showReceptionQr(site.id)">Generar QR de recepción</button>
-                @if (receptionQr(); as qr) {
-                  <p><img [src]="qr" width="160" height="160" [alt]="'QR de recepción para ' + site.name"></p>
-                  <a [href]="qr" download="rumbo-qr-recepcion.png">Descargar QR</a>
-                }
+              @if (clinicForm.controls.code.touched && clinicForm.controls.code.invalid) {
+                <p class="field-error" role="alert">Ingresa el código institucional.</p>
               }
+            </fieldset>
+            @if (error(); as message) { <p class="alert" role="alert">{{ message }}</p> }
+            <div class="actions editor-actions">
+              <button type="submit" class="primary" [disabled]="saving()">
+                {{ saving() ? 'Guardando…' : organization() ? 'Guardar cambios' : 'Registrar clínica' }}
+              </button>
+              <button type="button" class="quiet" [disabled]="saving()" (click)="close()">Cancelar</button>
+            </div>
+          </form>
+        </section>
+      }
+      @case ('site') {
+        <section class="surface editor" aria-labelledby="site-title">
+          <h2 id="site-title">{{ editingSiteId() ? 'Editar sede' : 'Agregar sede' }}</h2>
+          @if (organization(); as clinic) { <p>Clínica · {{ clinic.name }}</p> }
+          <form [formGroup]="siteForm" (ngSubmit)="saveSite()">
+            <fieldset [disabled]="saving()">
+              <div class="fields">
+                <label class="wide">Nombre de la sede
+                  <input #editorFirstField required formControlName="name" maxlength="120" placeholder="Ej. Sede Central">
+                  @if (siteForm.controls.name.touched && siteForm.controls.name.invalid) {
+                    <small class="field-error">Ingresa un nombre de al menos dos caracteres.</small>
+                  }
+                </label>
+                <label class="wide"><span id="address-label">Dirección</span>
+                  <input required formControlName="address" maxlength="200" autocomplete="street-address"
+                    aria-labelledby="address-label" aria-describedby="address-help" (input)="clearAddressConflict()">
+                  <small id="address-help">Incluye la calle, el número y el distrito o ciudad.</small>
+                  @if (siteForm.controls.address.touched && siteForm.controls.address.invalid) {
+                    <small class="field-error">Ingresa la dirección de la sede.</small>
+                  }
+                </label>
+              </div>
+            </fieldset>
+            @if (error(); as message) {
+              <p class="alert" [class.warning]="duplicateAddress()" role="alert">{{ message }}</p>
             }
-            @if (visibilityError(); as error) {
-              <p class="alert" role="alert">{{ error }}</p>
-            }
+            <div class="actions editor-actions">
+              @if (duplicateAddress()) {
+                <button type="button" class="primary" [disabled]="saving()" (click)="saveSite(true)">Guardar de todas formas</button>
+              } @else {
+                <button type="submit" class="primary" [disabled]="saving()">
+                  {{ saving() ? 'Guardando…' : editingSiteId() ? 'Guardar cambios' : 'Registrar sede' }}
+                </button>
+              }
+              <button type="button" class="quiet" [disabled]="saving()" (click)="close()">Cancelar</button>
+            </div>
+          </form>
+        </section>
+      }
+      @case ('floor') {
+        <section class="surface editor" aria-labelledby="floor-title">
+          <h2 id="floor-title">{{ editingFloor() ? 'Editar piso' : 'Agregar piso' }}</h2>
+          <p>Sede · {{ selectedSite()?.name }}</p>
+          <form [formGroup]="floorForm" (ngSubmit)="saveFloor()">
+            <fieldset [disabled]="saving()">
+              <div class="fields floor-fields">
+                <label><span id="level-label">Nivel</span>
+                  <input #editorFirstField required type="number" step="1" formControlName="number"
+                    aria-labelledby="level-label" aria-describedby="level-help"
+                    [attr.aria-invalid]="floorForm.controls.number.touched && floorForm.controls.number.invalid">
+                  <small id="level-help">Usa 0 para planta baja y números negativos para sótanos.</small>
+                  @if (floorForm.controls.number.touched && floorForm.controls.number.invalid) {
+                    <small class="field-error">Ingresa un número entero.</small>
+                  }
+                </label>
+                <label>Nombre del piso
+                  <input required formControlName="name" maxlength="100" placeholder="Ej. Consultorios">
+                  @if (floorForm.controls.name.touched && floorForm.controls.name.invalid) {
+                    <small class="field-error">Ingresa un nombre de al menos dos caracteres.</small>
+                  }
+                </label>
+                <label class="wide">Descripción <small>Opcional</small>
+                  <textarea rows="2" formControlName="description" maxlength="250"></textarea>
+                </label>
+              </div>
+            </fieldset>
+            @if (error(); as message) { <p class="alert" role="alert">{{ message }}</p> }
+            <div class="actions editor-actions">
+              <button type="submit" class="primary" [disabled]="saving()">
+                {{ saving() ? 'Guardando…' : editingFloor() ? 'Guardar cambios' : 'Registrar piso' }}
+              </button>
+              <button type="button" class="quiet" [disabled]="saving()" (click)="close()">Cancelar</button>
+            </div>
+          </form>
+        </section>
+      }
+      @default {
+        @if (organization(); as clinic) {
+          <section class="clinic-summary" aria-labelledby="clinic-name">
+            <div>
+              <h2 id="clinic-name">{{ clinic.name }}</h2>
+              <p>{{ clinic.code }} <span aria-hidden="true">·</span> {{ clinic.contactEmail }}</p>
+            </div>
+            <button id="edit-clinic" class="outline" type="button" (click)="openClinic()">Editar clínica</button>
           </section>
         } @else {
-          <section class="card">
-            <h2>Datos de la sede</h2>
-            <p>
-              {{
-                organization()
-                  ? 'Agrega la primera sede de la clínica.'
-                  : 'Registra la clínica para agregar sus sedes.'
-              }}
-            </p>
+          <section class="surface empty" aria-labelledby="register-clinic">
+            <div>
+              <h2 id="register-clinic">Registra tu clínica</h2>
+              <p>Ten a mano el código institucional y un correo de contacto. Con estos datos podrás registrar nuevas sedes.</p>
+            </div>
+            <button #nextAction id="add-clinic" type="button" class="primary" (click)="openClinic()">Registrar clínica</button>
+          </section>
+        }
+
+        @if (sites().length === 0 && organization()) {
+          <section class="surface empty" aria-labelledby="first-site">
+            <div>
+              <h2 id="first-site">Agrega tu primera sede</h2>
+              <p>Registra la dirección del lugar donde vas a cargar los planos.</p>
+            </div>
+            <button #nextAction id="add-first-site" type="button" class="primary" (click)="openSite()">Agregar sede</button>
           </section>
         }
 
         @if (selectedSite(); as site) {
-          <section class="card" aria-labelledby="floors-title">
-            <div class="heading">
-              <div>
-                <h2 id="floors-title">Pisos</h2>
-                <p>{{ site.name }}</p>
+          <div class="workspace">
+            <section class="surface site-list" aria-labelledby="sites-title">
+              <div class="panel-heading">
+                <h2 id="sites-title">Sedes</h2>
+                <span class="count" [attr.aria-label]="sites().length + (sites().length === 1 ? ' sede' : ' sedes')">{{ sites().length }}</span>
               </div>
-              <button
-                type="button"
-                class="outline"
-                [disabled]="saving() || floorsLoading()"
-                (click)="openFloor()"
-              >
-                + Nuevo piso
-              </button>
-            </div>
-            @if (editor() === 'floor') {
-              <form [formGroup]="floorForm" (ngSubmit)="saveFloor()">
-                <label
-                  >Nivel <input required type="number" step="1" formControlName="number"
-                /></label>
-                <label
-                  >Nombre del piso <input required formControlName="name" maxlength="100"
-                /></label>
-                <label>Descripción <input formControlName="description" maxlength="250" /></label>
-                @if (floorForm.invalid && floorForm.touched) {
-                  <p class="alert" role="alert">Ingresa un nivel entero y el nombre del piso.</p>
+              <ul>
+                @for (item of sites(); track item.id) {
+                  <li>
+                    <button class="site-option" type="button" [attr.aria-pressed]="item.id === site.id" (click)="selectSite(item.id)">
+                      <strong>{{ item.name }}</strong>
+                      <small>{{ item.address || 'Sin dirección registrada' }}</small>
+                    </button>
+                  </li>
                 }
-                @if (error(); as message) {
-                  <p class="alert" role="alert">{{ message }}</p>
-                }
-                <div class="actions">
-                  <button type="submit" class="primary" [disabled]="saving()">Guardar piso</button>
-                  <button type="button" [disabled]="saving()" (click)="close()">Cancelar</button>
+              </ul>
+              @if (organization()) {
+                <button id="add-site" type="button" class="outline add-site" (click)="openSite()">Agregar sede</button>
+              }
+            </section>
+
+            <section class="surface site-details" aria-labelledby="selected-site-title">
+              <header class="site-header panel-heading">
+                <div>
+                  <h2 id="selected-site-title" tabindex="-1">{{ site.name }}</h2>
+                  <p>{{ site.address || 'Sin dirección registrada' }}</p>
                 </div>
-              </form>
-            }
-            @if (floorsLoading()) {
-              <p role="status">Cargando pisos…</p>
-            } @else if (floorError(); as message) {
-              <p class="alert" role="alert">{{ message }}</p>
-              <button type="button" (click)="selectSite(site.id)">Reintentar</button>
-            } @else if (floors().length === 0) {
-              <p>Esta sede aún no tiene pisos registrados.</p>
-            } @else {
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Nivel</th>
-                    <th scope="col">Piso</th>
-                    <th scope="col">Descripción</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (floor of floors(); track floor.id) {
-                    <tr>
-                      <td>{{ floor.number }}</td>
-                      <th scope="row">{{ floor.name }}</th>
-                      <td>{{ floor.description ?? '—' }}</td>
-                    </tr>
+                <button id="edit-site" type="button" class="outline" (click)="openSite(site)">Editar sede</button>
+              </header>
+
+              <section class="site-section" aria-labelledby="floors-title">
+                <div class="panel-heading">
+                  <h3 id="floors-title" tabindex="-1">Pisos</h3>
+                  @if (!floorsLoading() && !floorError() && floors().length) {
+                    <button id="add-floor" type="button" class="primary" (click)="openFloor()">Agregar piso</button>
                   }
-                </tbody>
-              </table>
-            }
-          </section>
+                </div>
+                @if (floorsLoading()) {
+                  <p role="status">Cargando pisos…</p>
+                } @else if (floorError(); as message) {
+                  <p class="alert" role="alert">{{ message }}</p>
+                  <button type="button" class="outline" (click)="selectSite(site.id)">Reintentar</button>
+                } @else if (floors().length === 0) {
+                  <div class="empty empty-floors">
+                    <p>Agrega el primer piso de esta sede para poder cargar su plano.</p>
+                    <button #nextAction id="add-first-floor" type="button" class="primary" (click)="openFloor()">Agregar piso</button>
+                  </div>
+                } @else {
+                  <ul class="floor-list">
+                    @for (floor of floors(); track floor.id) {
+                      <li>
+                        <span class="floor-level"><small>Nivel</small><strong>{{ floor.number }}</strong></span>
+                        <div class="floor-info">
+                          <strong>{{ floor.name }}</strong>
+                          @if (floor.description) { <p>{{ floor.description }}</p> }
+                        </div>
+                        <button type="button" class="outline" [id]="'edit-floor-' + floor.id"
+                          [attr.aria-label]="'Editar piso ' + floor.name + ', nivel ' + floor.number" (click)="openFloor(floor)">Editar piso</button>
+                      </li>
+                    }
+                  </ul>
+                }
+              </section>
+
+              <section class="site-section" aria-labelledby="visibility-title">
+                <div class="panel-heading">
+                  <h3 id="visibility-title">Acceso para visitantes</h3>
+                  @if (visitorVisible() !== null) {
+                    <span class="visibility" [class.is-visible]="visitorVisible()">{{ visitorVisible() ? 'Visible' : 'Oculta' }}</span>
+                  }
+                </div>
+                @if (visitorVisible() !== null) {
+                  <p>{{ visitorVisible() ? 'Los visitantes pueden encontrar esta sede cuando tiene un mapa publicado.' : 'La sede está oculta en el catálogo de visitantes.' }}</p>
+                  <div class="actions">
+                    <button type="button" class="outline" [disabled]="updatingVisibility()" (click)="toggleVisitorVisibility(site.id)">
+                      {{ updatingVisibility() ? 'Guardando…' : visitorVisible() ? 'Ocultar a visitantes' : 'Mostrar a visitantes' }}
+                    </button>
+                    @if (visitorVisible()) {
+                      <button type="button" class="outline" (click)="showReceptionQr(site.id)">Generar QR de recepción</button>
+                    }
+                  </div>
+                  @if (receptionQr(); as qr) {
+                    <div class="reception-qr">
+                      <img [src]="qr" width="160" height="160" [alt]="'QR de recepción para ' + site.name">
+                      <a [href]="qr" download="rumbo-qr-recepcion.png">Descargar QR</a>
+                    </div>
+                  }
+                }
+                @if (visibilityError(); as error) { <p class="alert" role="alert">{{ error }}</p> }
+              </section>
+            </section>
+          </div>
         }
-      </div>
-    </div>
+      }
+    }
   }
 </app-admin-shell>

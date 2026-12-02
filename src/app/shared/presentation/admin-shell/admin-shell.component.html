@@ -75,11 +75,24 @@
 <div class="workspace">
   <header class="topbar">
     <strong>Rumbo Admin</strong>
-    <div class="topbar-context">
-      @if (context(); as site) {
-        <span class="site-name">{{ site }}</span>
-      }
-      <span class="session">Sesión activa</span>
+    <div class="topbar-account">
+      <div class="topbar-context">
+        @if (context(); as site) {
+          <span class="site-name">{{ site }}</span>
+        }
+        <span class="session">Sesión activa</span>
+      </div>
+      <a class="avatar-link" routerLink="/profile" routerLinkActive="active" ariaCurrentWhenActive="page"
+        aria-label="Cuenta y configuración" title="Cuenta y configuración">
+        @if (avatar(); as image) {
+          <img [src]="image" width="42" height="42" alt="" (error)="hideBrokenAvatar(image)">
+        } @else {
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2" />
+          </svg>
+        }
+      </a>
     </div>
   </header>
   <main class="page-content">
