@@ -15,6 +15,8 @@ describe('SitesManagementComponent', () => {
     getOrganization: () => of({ id: 'clinic', name: 'Clínica', code: 'CL', contactEmail: 'c@example.test', phone: null }),
     loadSites: () => of([first, second]),
     loadFloors: vi.fn(),
+    visitorVisibility: () => of({ visible: false }),
+    setVisitorVisibility: vi.fn(),
     createFloor: vi.fn(),
     createSite: vi.fn(),
   };
