@@ -10,6 +10,8 @@ import { DraftSnapshot as EditorSnapshot, PublishedMapVersion } from './map-edit
 /** Application-facing operations. HTTP details and endpoint paths belong to infrastructure. */
 export interface SitesPort {
   loadSites(): Observable<Site[]>;
+  visitorVisibility(siteId: string): Observable<{ visible: boolean }>;
+  setVisitorVisibility(siteId: string, visible: boolean): Observable<{ visible: boolean }>;
   createSite(request: CreateSiteRequest): Observable<Site>;
   updateSite(siteId: string, request: CreateSiteRequest): Observable<Site>;
   loadFloors(siteId: string): Observable<Floor[]>;
