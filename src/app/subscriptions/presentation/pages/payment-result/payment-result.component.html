@@ -145,10 +145,13 @@
             </aside>
           </div>
         } @else if (exhausted()) {
-          <p role="status">Tu pago aún se está confirmando. Revisa el estado más tarde.</p>
+          <p role="status">La confirmación del pago sigue pendiente. Puedes consultar esta misma orden de nuevo.</p>
           <button type="button" class="outline" (click)="retry()">Volver a consultar</button>
         } @else {
-          <p role="status">Estamos confirmando tu pago…</p>
+          <p role="status">Esperamos la confirmación de Stripe. Actualizaremos esta orden automáticamente.</p>
+          @if (order()?.status === 'PENDING') {
+            <button type="button" class="outline" [disabled]="loading()" (click)="retry()">Consultar ahora</button>
+          }
         }
       }
       @if (order(); as payment) {

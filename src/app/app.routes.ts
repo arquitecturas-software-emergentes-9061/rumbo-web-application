@@ -66,16 +66,20 @@ export const routes: Routes = [
     canActivate: [authGuard]
   },
   {
+    path: 'profile',
+    loadComponent: () => import('./profiles/presentation/profile.component').then(module => module.ProfileComponent),
+    canActivate: [authGuard]
+  },
+  {
     path: 'subscriptions/me',
-    loadComponent: () => import('./subscriptions/presentation/pages/my-subscription/my-subscription.component')
-      .then(module => module.MySubscriptionComponent),
+    loadComponent: () => import('./subscriptions/presentation/pages/plans/plans.component')
+      .then(module => module.PlansComponent),
     canActivate: [authGuard]
   },
   {
     path: 'subscriptions/plans',
-    loadComponent: () => import('./subscriptions/presentation/pages/plans/plans.component')
-      .then(module => module.PlansComponent),
-    canActivate: [authGuard]
+    pathMatch: 'full',
+    redirectTo: 'subscriptions/me'
   },
   {
     path: 'subscriptions/checkout',

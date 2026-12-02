@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -8,10 +8,11 @@ import { SUBSCRIPTIONS_PORT } from '../../../application/subscriptions.ports';
 import { AdminShellComponent } from '../../../../shared/presentation/admin-shell/admin-shell.component';
 import { AUTH_PORT } from '../../../../iam/application/iam.ports';
 import { MySubscription } from '../../../domain/model/my-subscription.model';
+import { MySubscriptionComponent } from '../my-subscription/my-subscription.component';
 
 @Component({
   selector: 'app-plans',
-  imports: [RouterLink, AdminShellComponent],
+  imports: [RouterLink, AdminShellComponent, MySubscriptionComponent],
   templateUrl: './plans.component.html',
   styleUrl: './plans.component.css'
 })
@@ -38,15 +39,10 @@ export class PlansComponent implements OnInit {
         plan.quota[key] !== null && subscription.usage[key].used > plan.quota[key]!);
   }
 
-  current(plan: SubscriptionPlan): boolean {
-    return this.subscription()?.plan.code === plan.code && this.subscription()?.status === 'ACTIVE';
-  }
-
   action(plan: SubscriptionPlan): string {
     const subscription = this.subscription();
     const current = this.plans().findIndex(item => item.code === subscription?.plan.code);
     if (!subscription || current < 0) return 'Elegir plan';
-    if (subscription.plan.code === plan.code) return subscription.status === 'ACTIVE' ? 'Plan actual' : 'Renovar plan ' + plan.name;
     return this.plans().indexOf(plan) > current ? 'Mejorar plan' : 'Cambiar a ' + plan.name;
   }
   private readonly service = inject(SUBSCRIPTIONS_PORT);
@@ -55,6 +51,9 @@ export class PlansComponent implements OnInit {
   readonly loadFailed = signal(false);
   readonly error = signal<string | null>(null);
   readonly plans = signal<SubscriptionPlan[]>([]);
+  readonly alternatives = computed(() => this.plans().filter(plan => plan.code !== this.subscription()?.plan.code));
+  readonly canRenew = computed(() => !this.loadFailed() && this.plans().some(plan =>
+    plan.code === this.subscription()?.plan.code && plan.purchaseMode === 'CHECKOUT'));
   ngOnInit(): void { this.reload(); }
 
   reload(): void {

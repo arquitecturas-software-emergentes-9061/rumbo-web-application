@@ -1,0 +1,41 @@
+<app-admin-shell>
+  <header class="page-heading">
+    <h1>Mi perfil</h1>
+    <p>Actualiza el nombre y el teléfono de tu cuenta administradora.</p>
+  </header>
+  <section class="profile-panel" aria-labelledby="profile-details">
+    <h2 id="profile-details">Datos personales</h2>
+    @if (!ready() && busy()) {
+      <p role="status">Cargando perfil…</p>
+    }
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    @if (ready()) {
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <label for="full-name">Nombre completo</label>
+        <input id="full-name" type="text" formControlName="fullName" autocomplete="name" maxlength="255" required
+          [attr.aria-invalid]="form.controls.fullName.touched && form.controls.fullName.invalid"
+          [attr.aria-describedby]="form.controls.fullName.touched && form.controls.fullName.invalid ? 'name-message' : null">
+        @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
+          <p class="error" id="name-message">Ingresa tu nombre completo.</p>
+        }
+        <label for="phone">Teléfono <span>(opcional)</span></label>
+        <input id="phone" type="tel" formControlName="phoneNumber" autocomplete="tel" maxlength="30"
+          [attr.aria-invalid]="form.controls.phoneNumber.touched && form.controls.phoneNumber.invalid"
+          [attr.aria-describedby]="form.controls.phoneNumber.touched && form.controls.phoneNumber.invalid ? 'phone-message' : null">
+        @if (form.controls.phoneNumber.touched && form.controls.phoneNumber.invalid) {
+          <p class="error" id="phone-message">Ingresa un número de 6 a 30 caracteres, con código de país si corresponde.</p>
+        }
+        <button class="primary-action" type="submit" [disabled]="busy() || !form.dirty">
+          {{ busy() ? 'Guardando…' : 'Guardar cambios' }}
+        </button>
+        @if (saved() && !form.dirty) {
+          <p class="success" role="status">Cambios guardados.</p>
+        }
+      </form>
+    } @else if (!busy()) {
+      <button class="outline" type="button" (click)="load()">Reintentar</button>
+    }
+  </section>
+</app-admin-shell>

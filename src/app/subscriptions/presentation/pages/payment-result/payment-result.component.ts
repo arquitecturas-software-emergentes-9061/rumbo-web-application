@@ -17,6 +17,8 @@ import { AdminShellComponent } from '../../../../shared/presentation/admin-shell
   styleUrls: ['../checkout/checkout.component.css', './payment-result.component.css']
 })
 export class PaymentResultComponent implements OnInit {
+  private static readonly orderCheckIntervalMs = 2000;
+  private static readonly maxOrderChecks = 16;
   private readonly service = inject(SUBSCRIPTIONS_PORT);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -68,7 +70,7 @@ export class PaymentResultComponent implements OnInit {
   }
 
   retry(): void {
-    if (this.notFound()) return;
+    if (this.notFound() || this.loading()) return;
     this.stop();
     this.attempts = 0;
     this.error.set(null);
@@ -118,7 +120,9 @@ export class PaymentResultComponent implements OnInit {
         this.loading.set(false);
         if (order.status === 'PAID' && !this.cancelled()) this.retryActivation();
         if (order.status === 'PENDING' && !this.cancelled()) {
-          if (this.attempts < 5) this.timer = setTimeout(() => this.query(), 2000);
+          if (this.attempts < PaymentResultComponent.maxOrderChecks) {
+            this.timer = setTimeout(() => this.query(), PaymentResultComponent.orderCheckIntervalMs);
+          }
           else this.exhausted.set(true);
         }
       },
