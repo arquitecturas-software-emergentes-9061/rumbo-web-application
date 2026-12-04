@@ -24,6 +24,8 @@ describe('Notification model', () => {
   it('labels known types and falls back for unknown ones', () => {
     expect(typeLabel('SUBSCRIPTION_ACTIVATED')).toBe('Suscripción');
     expect(typeLabel('INCIDENT_REPORTED')).toBe('Incidencia');
+    expect(typeLabel('BEACON_DEACTIVATED')).toBe('Balizas');
+    expect(typeLabel('SIGNAL_SURVEYS_INVALIDATED')).toBe('Balizas');
     expect(typeLabel('SOMETHING_NEW')).toBe('Aviso');
   });
 

@@ -60,10 +60,10 @@ describe('AdministrativeNoticesComponent', () => {
     await settle();
   };
 
-  it('asks for the latest notices of the three administrative types only', async () => {
+  it('asks for the latest notices of the four administrative kinds only', async () => {
     await open();
-    expect(lists.map(item => item.query)).toEqual(['SUBSCRIPTION_ACTIVATED', 'MAP_PUBLISHED', 'INCIDENT_REPORTED']
-      .map(type => expect.objectContaining({ type, unreadOnly: false, page: 0, size: 5 })));
+    expect(lists.map(item => item.query)).toEqual([['SUBSCRIPTION_ACTIVATED'], ['MAP_PUBLISHED'], ['INCIDENT_REPORTED'], ['BEACON_DEACTIVATED', 'SIGNAL_SURVEYS_INVALIDATED']]
+      .map(types => expect.objectContaining({ types, unreadOnly: false, page: 0, size: 5 })));
     expect(section('mapas').textContent).toContain('Cargando avisos…');
   });
 
@@ -87,9 +87,9 @@ describe('AdministrativeNoticesComponent', () => {
     expect(section('mapas').textContent).toContain('Título map');
     expect(section('incidencias').textContent).toContain('No se pudieron cargar los avisos.');
     await click('Reintentar', section('incidencias'));
-    expect(lists.length).toBe(4);
-    expect(lists[3].query.type).toBe('INCIDENT_REPORTED');
-    await answer(3, pageOf([notice('late')]));
+    expect(lists.length).toBe(5);
+    expect(lists[4].query.types).toEqual(['INCIDENT_REPORTED']);
+    await answer(4, pageOf([notice('late')]));
     expect(section('incidencias').querySelector('[role="alert"]')).toBeNull();
     expect(section('incidencias').textContent).toContain('Título late');
   });
@@ -105,11 +105,11 @@ describe('AdministrativeNoticesComponent', () => {
     await answer(1, pageOf([notice('a')], { total: 41, size: 5 }));
     await click('Ver todos', section('mapas'));
     expect(TestBed.inject(Router).url).toBe(BASE + '?tipo=mapas');
-    expect(lists[3].query).toEqual(expect.objectContaining({ type: 'MAP_PUBLISHED', page: 0, size: 20 }));
-    await answer(3, pageOf([notice('a')], { total: 41 }));
+    expect(lists[4].query).toEqual(expect.objectContaining({ types: ['MAP_PUBLISHED'], page: 0, size: 20 }));
+    await answer(4, pageOf([notice('a')], { total: 41 }));
     expect(element.textContent).toContain('Página 1 de 3');
     await click('Siguiente');
-    expect(lists[4].query.page).toBe(1);
+    expect(lists[5].query.page).toBe(1);
     expect(section('suscripcion')).toBeNull();
   });
 
@@ -128,7 +128,7 @@ describe('AdministrativeNoticesComponent', () => {
 
   it('discards an invalid type from the URL', async () => {
     await open('?tipo=WELCOME&pagina=3');
-    expect(lists.length).toBe(3);
+    expect(lists.length).toBe(4);
     expect(lists.every(item => item.query.page === 0)).toBe(true);
   });
 
@@ -164,7 +164,7 @@ describe('AdministrativeNoticesComponent', () => {
     await choose('tipo', 'incidencias');
     expect(TestBed.inject(Router).url).toBe(BASE + '?tipo=incidencias&sede=s2&prioridad=alta');
     expect(lists[lists.length - 1].query)
-      .toEqual({ unreadOnly: false, page: 0, size: 20, type: 'INCIDENT_REPORTED', siteId: 's2', priority: 'HIGH' });
+      .toEqual({ unreadOnly: false, page: 0, size: 20, types: ['INCIDENT_REPORTED'], siteId: 's2', priority: 'HIGH' });
     await answer(lists.length - 1, pageOf([]));
     expect(element.textContent).toContain('Ningún aviso coincide con los filtros.');
   });
@@ -188,7 +188,7 @@ describe('AdministrativeNoticesComponent', () => {
   it('never sends a site that is not own', async () => {
     await open('?sede=foreign');
     await answerSites();
-    expect(lists.length).toBe(3);
+    expect(lists.length).toBe(4);
     expect(lists.every(item => item.query.siteId === undefined)).toBe(true);
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('no está entre tus sedes');
     expect(select('sede').value).toBe('');
@@ -210,10 +210,10 @@ describe('AdministrativeNoticesComponent', () => {
   it('explains that subscription notices have no site instead of looking empty', async () => {
     await open('?sede=s1');
     await answerSites();
-    expect(lists.map(item => item.query.type)).toEqual(['MAP_PUBLISHED', 'INCIDENT_REPORTED']);
+    expect(lists.map(item => item.query.types)).toEqual([['MAP_PUBLISHED'], ['INCIDENT_REPORTED'], ['BEACON_DEACTIVATED', 'SIGNAL_SURVEYS_INVALIDATED']]);
     expect(section('suscripcion').textContent).toContain('no pertenecen a una sede');
     await click('Actualizar');
-    expect(lists.some(item => item.query.type === 'SUBSCRIPTION_ACTIVATED')).toBe(false);
+    expect(lists.some(item => item.query.types?.includes('SUBSCRIPTION_ACTIVATED'))).toBe(false);
   });
 
   it('discards an invalid priority', async () => {
@@ -227,7 +227,7 @@ describe('AdministrativeNoticesComponent', () => {
     await answerSites();
     await click('Limpiar filtros');
     expect(TestBed.inject(Router).url).toBe(BASE);
-    expect(lists.slice(-3).every(item => !item.query.siteId && !item.query.priority && item.query.size === 5)).toBe(true);
+    expect(lists.slice(-4).every(item => !item.query.siteId && !item.query.priority && item.query.size === 5)).toBe(true);
     expect([select('sede').value, select('tipo').value, select('prioridad').value]).toEqual(['', '', '']);
   });
 
@@ -239,6 +239,28 @@ describe('AdministrativeNoticesComponent', () => {
     await answer(0, pageOf([notice('old')]));
     expect(element.textContent).toContain('Título new');
     expect(element.textContent).not.toContain('Título old');
+  });
+
+  it('shows the beacon notices of the site in their own section', async () => {
+    await open();
+    await answerSites();
+    await answer(3, pageOf([notice('b', { type: 'SIGNAL_SURVEYS_INVALIDATED', priority: 'HIGH', siteId: 's2' })]));
+    const text = section('balizas').textContent!;
+    for (const part of ['Balizas', 'Título b', 'Prioridad alta', 'Sede Sur', '1 aviso']) expect(text).toContain(part);
+  });
+
+  it('explains an empty beacon section', async () => {
+    await open();
+    await answer(3, pageOf([]));
+    expect(section('balizas').textContent).toContain('Aún no hay avisos de balizas.');
+  });
+
+  it('opens every beacon notice with both types in one paginated query', async () => {
+    await open('?tipo=balizas&sede=s1&prioridad=alta');
+    await answerSites();
+    expect(lists.map(item => item.query))
+      .toEqual([{ unreadOnly: false, page: 0, size: 20, types: ['BEACON_DEACTIVATED', 'SIGNAL_SURVEYS_INVALIDATED'], siteId: 's1', priority: 'HIGH' }]);
+    expect(select('tipo').value).toBe('balizas');
   });
 
   it('keeps the notices visible when the sites fail and retries them', async () => {

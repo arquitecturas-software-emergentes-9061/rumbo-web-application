@@ -94,7 +94,7 @@ export class AdministrativeNoticesComponent implements OnInit {
     this.requests.get(kind.slug)?.unsubscribe();
     this.patch(kind, { loading: true, error: null });
     this.requests.set(kind.slug, this.notifications.list({
-      unreadOnly: false, page: criteria.page, size: single ? PAGE_SIZE : SUMMARY_SIZE, type: kind.type,
+      unreadOnly: false, page: criteria.page, size: single ? PAGE_SIZE : SUMMARY_SIZE, types: kind.types,
       siteId: this.siteId() ?? undefined, priority: criteria.priority?.value
     }).subscribe({
       next: page => this.show(kind, page, single),
